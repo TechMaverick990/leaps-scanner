@@ -1,0 +1,61 @@
+{
+  "watchlist": [
+    {
+      "id": "d730ceb7",
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "521186fe",
+      "ticker": "CIEN",
+      "name": "Ciena Corporation",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "a79c0eb6",
+      "ticker": "ANET",
+      "name": "Arista Networks, Inc.",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "bffb1678",
+      "ticker": "MSFT",
+      "name": "Microsoft Corporation",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "a9991494",
+      "ticker": "CSCO",
+      "name": "Cisco Systems, Inc.",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "9ea0c8f3",
+      "ticker": "NVDA",
+      "name": "NVIDIA Corporation",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    },
+    {
+      "id": "b662020a",
+      "ticker": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "sector": "Technology",
+      "note": "",
+      "added": "2026-03-22"
+    }
+  ],
+  "portfolio": []
+}

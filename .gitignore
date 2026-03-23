@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+leaps_data.json
+leaps_results.csv
+leaps_results.xlsx
+*.xlsx
+*.csv
+.DS_Store
+venv/
+env/
