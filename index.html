@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEAPS Scanner Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080c14;--bg2:#0d1220;--bg3:#111828;--bg4:#161f30;--bg5:#1c2840;
+  --bdr:#1e2d45;--bdr2:#2a3e5a;
+  --cyan:#38bdf8;--green:#34d399;--amber:#fbbf24;
+  --red:#f87171;--orange:#fb923c;--purple:#c084fc;
+  --tx:#e2e8f0;--tx2:#94a3b8;--tx3:#475569;
+  --mono:"JetBrains Mono",monospace;--sans:"Inter",sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:15px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--cyan)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes glow{0%,100%{box-shadow:0 0 14px rgba(56,189,248,.3)}50%{box-shadow:0 0 32px rgba(56,189,248,.6)}}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes rowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+
+/* Header */
+header{position:sticky;top:0;z-index:100;background:rgba(8,12,20,.97);border-bottom:1px solid var(--bdr);backdrop-filter:blur(24px);padding:0 32px}
+.hdr{display:flex;align-items:center;gap:20px;height:64px;max-width:1700px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo-dot{width:9px;height:9px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;box-shadow:0 0 10px var(--green)}
+.logo-text{font-family:var(--mono);font-size:18px;font-weight:700;color:#fff;letter-spacing:2px}
+.logo-text span{color:var(--cyan)}
+.logo-badge{font-size:9px;background:rgba(56,189,248,.15);color:var(--cyan);border:1px solid rgba(56,189,248,.3);padding:2px 7px;border-radius:10px;letter-spacing:1px;font-family:var(--mono)}
+
+/* Tab Nav */
+.tab-nav{display:flex;gap:4px;margin-left:24px;flex:1}
+.tab-btn{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.5px;padding:6px 18px;border-radius:8px;cursor:pointer;border:1px solid transparent;color:var(--tx3);background:transparent;transition:all .15s;white-space:nowrap}
+.tab-btn:hover{color:var(--tx);background:var(--bg3)}
+.tab-btn.active{color:var(--cyan);background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.3)}
+
+.hdr-stats{display:flex;gap:20px;margin-left:auto}
+.hstat{text-align:center}
+.hstat-val{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--cyan);line-height:1}
+.hstat-lbl{font-size:10px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.hdr-time{font-family:var(--mono);font-size:12px;color:var(--tx3);border-left:1px solid var(--bdr);padding-left:20px;flex-shrink:0}
+
+/* Ticker tape */
+.tape{background:var(--bg2);border-bottom:1px solid var(--bdr);overflow:hidden;height:38px;display:flex;align-items:center;position:relative}
+.tape::before,.tape::after{content:"";position:absolute;top:0;bottom:0;width:60px;z-index:2;pointer-events:none}
+.tape::before{left:0;background:linear-gradient(90deg,var(--bg2),transparent)}
+.tape::after{right:0;background:linear-gradient(-90deg,var(--bg2),transparent)}
+.tape-track{display:flex;animation:ticker 80s linear infinite;white-space:nowrap}
+.tape-track:hover{animation-play-state:paused}
+.tape-item{font-family:var(--mono);font-size:12px;padding:0 18px;border-right:1px solid var(--bdr);display:flex;align-items:center;gap:8px;height:38px}
+.t-sym{color:var(--cyan);font-weight:700}
+.t-px{color:var(--tx);font-weight:500}
+.t-up{color:var(--green);background:rgba(52,211,153,.12);font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px}
+.t-dn{color:var(--red);background:rgba(248,113,113,.12);font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px}
+.t-na{color:var(--tx3);font-size:11px}
+.tape-msg{font-family:var(--mono);font-size:11px;color:var(--tx3);padding:0 20px;animation:pulse 1.5s infinite}
+
+/* Main + Tabs */
+.main{max-width:1700px;margin:0 auto;padding:24px 32px}
+.tab-panel{display:none;animation:fadeUp .3s ease}
+.tab-panel.active{display:block}
+
+/* ── SCANNER TAB ── */
+.scan-layout{display:grid;grid-template-columns:280px 1fr;gap:20px}
+.filters-panel{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:16px;height:fit-content;position:sticky;top:88px}
+.fp-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);font-family:var(--mono);margin-bottom:4px}
+.fp-section{border-top:1px solid var(--bdr);padding-top:14px}
+.fg{display:flex;flex-direction:column;gap:6px}
+.fl{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);font-family:var(--mono);font-weight:600}
+.fi{background:var(--bg);border:1px solid var(--bdr2);border-radius:7px;padding:9px 12px;color:var(--cyan);font-family:var(--mono);font-size:14px;font-weight:600;width:100%;transition:border-color .2s}
+.fi:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 2px rgba(56,189,248,.12)}
+.fi-sm{font-size:12px;padding:7px 10px}
+.fi-ta{resize:vertical;min-height:70px;font-size:12px;padding:8px 10px;color:var(--tx);font-family:var(--mono)}
+
+/* Scan mode radio pills */
+.mode-group{display:flex;gap:4px;flex-wrap:wrap}
+.mode-pill{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.5px;padding:5px 12px;border-radius:6px;cursor:pointer;border:1px solid var(--bdr2);color:var(--tx3);background:transparent;transition:all .15s;text-align:center;flex:1}
+.mode-pill:hover{border-color:var(--cyan);color:var(--cyan)}
+.mode-pill.on{background:rgba(56,189,248,.12);border-color:var(--cyan);color:var(--cyan)}
+
+.btn-scan{background:linear-gradient(135deg,#38bdf8,#0055dd);border:none;border-radius:10px;padding:12px;color:#fff;font-weight:700;font-size:14px;font-family:var(--mono);letter-spacing:.5px;cursor:pointer;width:100%;transition:all .2s;animation:glow 2.5s infinite}
+.btn-scan:hover{filter:brightness(1.15)}
+.btn-scan.stop{background:linear-gradient(135deg,#f87171,#aa0011);animation:none}
+.btn-sm-full{background:var(--bg4);border:1px solid var(--bdr2);border-radius:7px;padding:8px;color:var(--tx2);font-family:var(--mono);font-size:11px;cursor:pointer;width:100%;transition:all .15s;text-align:center}
+.btn-sm-full:hover{border-color:var(--cyan);color:var(--cyan)}
+.btn-amber:hover{border-color:var(--amber);color:var(--amber)}
+
+.prog{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;padding:14px;display:none;margin-bottom:14px}
+.prog.on{display:block}
+.prog-top{display:flex;justify-content:space-between;margin-bottom:8px}
+.prog-lbl{font-family:var(--mono);font-size:12px;color:var(--cyan);animation:pulse 1s infinite}
+.prog-pct{font-family:var(--mono);font-size:12px;color:var(--tx3)}
+.prog-bg{background:var(--bg);border-radius:5px;height:8px;overflow:hidden}
+.prog-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .4s ease;box-shadow:0 0 8px var(--cyan)}
+.prog-log{margin-top:10px;max-height:110px;overflow-y:auto;font-family:var(--mono);font-size:11px;display:flex;flex-direction:column;gap:2px}
+.log-ok{color:var(--green)}.log-no{color:var(--tx3)}
+
+/* Results toolbar */
+.rtbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.pills{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.pill{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;padding:6px 14px;border-radius:20px;cursor:pointer;border:1px solid var(--bdr2);color:var(--tx3);background:transparent;transition:all .15s}
+.pill:hover{border-color:var(--cyan);color:var(--cyan)}
+.pill.on{background:rgba(56,189,248,.12);border-color:var(--cyan);color:var(--cyan)}
+.pill.sb.on{background:rgba(52,211,153,.1);border-color:var(--green);color:var(--green)}
+.pill.buy.on{background:rgba(251,191,36,.1);border-color:var(--amber);color:var(--amber)}
+.pill.hold.on{background:rgba(251,146,60,.08);border-color:var(--orange);color:var(--orange)}
+.tbar-r{display:flex;gap:8px;align-items:center}
+.sel{background:var(--bg3);border:1px solid var(--bdr2);border-radius:7px;padding:7px 10px;color:var(--tx2);font-family:var(--mono);font-size:11px;cursor:pointer}
+.sel:focus{outline:none;border-color:var(--cyan)}
+.rc{font-family:var(--mono);font-size:11px;color:var(--tx3)}
+
+/* Table */
+.tw{overflow-x:auto;border-radius:10px;border:1px solid var(--bdr)}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;min-width:1200px}
+thead th{background:var(--bg4);padding:11px 12px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--cyan);border-bottom:2px solid var(--bdr2);cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;transition:color .15s,background .15s}
+thead th:hover,thead th.sorted{color:#fff;background:var(--bg5)}
+thead th.sorted::after{content:" v";color:var(--cyan)}
+thead th.sorted.asc::after{content:" ^"}
+tbody tr{border-bottom:1px solid var(--bdr);cursor:pointer;transition:background .1s;animation:rowIn .3s ease both}
+tbody tr:nth-child(even){background:rgba(13,18,32,.6)}
+tbody tr:hover{background:rgba(56,189,248,.04)}
+tbody tr.exp{background:rgba(56,189,248,.07)!important;border-bottom:2px solid var(--cyan)}
+td{padding:10px 12px;text-align:center;color:var(--tx)}
+.c-rk{color:var(--tx3);font-size:11px}
+.c-tk{font-weight:700;color:#fff;font-size:14px}
+.c-nm{text-align:left;color:var(--tx2);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stag{font-size:9px;padding:2px 8px;border-radius:10px;font-weight:600}
+.badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.5px;white-space:nowrap}
+.bSB{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.4)}
+.bBU{background:rgba(251,191,36,.12);color:var(--amber);border:1px solid rgba(251,191,36,.4)}
+.bHO{background:rgba(251,146,60,.10);color:var(--orange);border:1px solid rgba(251,146,60,.35)}
+.bAV{background:rgba(248,113,113,.10);color:var(--red);border:1px solid rgba(248,113,113,.35)}
+.sc{font-weight:700;font-size:14px;padding:2px 8px;border-radius:5px}
+.sc-h{background:rgba(52,211,153,.18);color:var(--green)}
+.sc-m{background:rgba(251,191,36,.15);color:var(--amber)}
+.sc-l{background:rgba(251,146,60,.12);color:var(--orange)}
+.sc-b{background:rgba(248,113,113,.12);color:var(--red)}
+.cy{color:var(--cyan);font-weight:600}
+.am{color:var(--amber);font-weight:700}
+.gn{color:var(--green);font-weight:600}
+.rd{color:var(--red);font-weight:600}
+.pu{color:var(--purple)}
+.dim{color:var(--tx3)}
+.iv-lo{color:var(--green)}.iv-md{color:var(--amber)}.iv-hi{color:var(--red)}
+.ivr-lo{color:var(--green);font-weight:600}
+.ivr-mid{color:var(--amber);font-weight:600}
+.ivr-hi{color:var(--red);font-weight:600}
+.be-good{color:var(--green);font-weight:600}
+.be-warn{color:var(--amber);font-weight:600}
+.be-danger{color:var(--red);font-weight:600}
+.gamma-cell{color:var(--amber);font-weight:600}
+.theta-cell{color:var(--red);font-weight:600}
+.vega-cell{color:var(--cyan);font-weight:600}
+.rho-cell{color:var(--purple);font-weight:600}
+.lev{font-size:10px;font-weight:700;padding:2px 8px;border-radius:5px;background:rgba(192,132,252,.15);color:var(--purple);border:1px solid rgba(192,132,252,.3)}
+
+/* Detail row */
+.drow td{background:rgba(0,8,24,.92)!important;padding:0;border-bottom:2px solid var(--cyan)}
+.drow td>div{padding:20px 24px}
+.dgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.dcard{background:var(--bg4);border:1px solid var(--bdr2);border-radius:9px;padding:14px 16px}
+.dcard h4{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);margin-bottom:10px;font-family:var(--mono);font-weight:600;border-bottom:1px solid var(--bdr);padding-bottom:7px}
+.di{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.dk{font-size:11px;color:var(--tx2)}
+.dv{font-size:12px;font-family:var(--mono);font-weight:600;color:var(--cyan)}
+.sbars{display:flex;flex-direction:column;gap:8px}
+.sbrow{display:flex;align-items:center;gap:8px}
+.sbl{font-size:10px;color:var(--tx2);width:62px;text-align:right}
+.sbbg{flex:1;background:var(--bg);border-radius:4px;height:7px;overflow:hidden}
+.sbfill{height:100%;border-radius:4px;transition:width .8s ease}
+.sbval{font-size:11px;font-family:var(--mono);color:var(--tx2);width:22px}
+.tip{background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);border-radius:7px;padding:9px 12px;font-size:11px;color:var(--tx2);margin-top:10px;line-height:1.6}
+.tip b{color:var(--cyan)}
+.formula-box{background:rgba(0,0,0,.3);border-radius:6px;padding:10px;margin-bottom:10px}
+.f-title{font-size:9px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.f-body{font-size:11px;color:var(--tx2);line-height:2.0}
+
+/* ── WATCHLIST TAB ── */
+.wl-layout{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.wl-add-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content}
+.wl-list{display:flex;flex-direction:column;gap:8px}
+.wl-item{background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color .15s}
+.wl-item:hover{border-color:var(--bdr2)}
+.wl-ticker{font-family:var(--mono);font-size:16px;font-weight:700;color:#fff;min-width:60px}
+.wl-name{flex:1;color:var(--tx2);font-size:13px}
+.wl-sector{font-size:10px;color:var(--tx3);margin-top:2px}
+.wl-note{font-size:11px;color:var(--tx3);font-style:italic;margin-top:2px}
+.wl-added{font-family:var(--mono);font-size:10px;color:var(--tx3);min-width:80px;text-align:right}
+.btn-rm{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);border-radius:6px;padding:4px 10px;color:var(--red);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.btn-rm:hover{background:rgba(248,113,113,.2)}
+.btn-sim{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25);border-radius:6px;padding:4px 10px;color:var(--cyan);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.btn-sim:hover{background:rgba(56,189,248,.15)}
+.wl-empty{text-align:center;padding:60px 20px;color:var(--tx3);font-size:14px}
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.section-title{font-size:16px;font-weight:700;color:#fff}
+.section-sub{font-size:12px;color:var(--tx3);margin-top:2px}
+
+/* ── PORTFOLIO TAB ── */
+.port-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.port-stat{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px}
+.port-stat-val{font-family:var(--mono);font-size:24px;font-weight:700;color:var(--cyan);line-height:1;margin-bottom:4px}
+.port-stat-lbl{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px}
+.port-layout{display:grid;grid-template-columns:360px 1fr;gap:20px}
+.port-add-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content}
+.port-list{display:flex;flex-direction:column;gap:10px}
+.port-item{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:16px 18px}
+.port-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.port-ticker{font-family:var(--mono);font-size:18px;font-weight:700;color:#fff}
+.port-name{flex:1;color:var(--tx2);font-size:13px}
+.port-pnl-badge{font-family:var(--mono);font-size:14px;font-weight:700;padding:4px 12px;border-radius:8px}
+.pnl-pos{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.pnl-neg{background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.port-details{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:11px;font-family:var(--mono)}
+.pd-item{background:var(--bg2);border-radius:6px;padding:8px 10px}
+.pd-lbl{color:var(--tx3);font-size:9px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.pd-val{color:var(--tx);font-weight:600}
+.port-empty{text-align:center;padding:60px 20px;color:var(--tx3);font-size:14px}
+
+/* ── SIMULATOR TAB ── */
+.sim-layout{display:grid;grid-template-columns:320px 1fr;gap:20px}
+.sim-controls{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content;position:sticky;top:88px}
+.sim-result{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:24px}
+.sim-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.sim-sub{font-size:12px;color:var(--tx3);margin-bottom:20px}
+.sim-table-wrap{overflow-x:auto}
+.sim-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+.sim-table th{background:var(--bg4);padding:9px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--cyan);border:1px solid var(--bdr2);white-space:nowrap}
+.sim-table td{padding:8px 10px;text-align:center;border:1px solid var(--bdr);font-size:11px;font-weight:600;min-width:70px}
+.sim-table .row-lbl{background:var(--bg4);color:var(--tx2);font-size:10px;text-align:right;padding-right:12px;white-space:nowrap;min-width:80px}
+.sim-be-line{background:rgba(56,189,248,.08) !important;border-left:3px solid var(--cyan) !important}
+.sim-legend{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap}
+.sim-leg-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx2)}
+.sim-leg-box{width:14px;height:14px;border-radius:3px}
+.sim-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.sim-stat{background:var(--bg4);border-radius:8px;padding:12px 14px}
+.sim-stat-val{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--cyan)}
+.sim-stat-lbl{font-size:10px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+.btn-run{background:linear-gradient(135deg,#34d399,#0ea5e9);border:none;border-radius:9px;padding:11px;color:#000;font-weight:700;font-size:13px;font-family:var(--mono);cursor:pointer;width:100%;transition:all .2s}
+.btn-run:hover{filter:brightness(1.1);transform:translateY(-1px)}
+
+/* Empty + Error */
+.empty{text-align:center;padding:80px 20px;border:1px solid var(--bdr);border-radius:12px;background:var(--bg3);animation:fadeUp .5s ease}
+.empty-icon{font-size:52px;margin-bottom:16px}
+.empty-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:8px}
+.empty-sub{color:var(--tx2);font-size:13px;max-width:440px;margin:0 auto 24px;line-height:1.8}
+.ftags{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+.ftag{font-size:11px;color:var(--cyan);background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.22);padding:4px 12px;border-radius:20px}
+#errbar{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#2a0008;border:1px solid var(--red);border-radius:9px;padding:12px 24px;color:#fca5a5;font-family:var(--mono);font-size:12px;z-index:9999;max-width:680px;text-align:center;box-shadow:0 4px 32px rgba(0,0,0,.7);display:none}
+.disc{margin-top:28px;padding:12px 16px;border:1px solid var(--bdr);border-radius:9px;font-size:10px;color:var(--tx3);text-align:center;line-height:1.9}
+
+/* ── HEATMAP TAB ── */
+.hmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:20px}
+.hmap-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:20px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.hmap-card:hover{border-color:var(--bdr2);transform:translateY(-2px)}
+.hmap-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:12px 12px 0 0}
+.hmap-sector{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.hmap-avg{font-family:var(--mono);font-size:28px;font-weight:800;line-height:1;margin:8px 0}
+.hmap-sub{font-size:11px;color:var(--tx3);display:flex;gap:14px;flex-wrap:wrap}
+.hmap-top-stocks{margin-top:12px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--bdr);padding-top:10px}
+.hmap-stock-row{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.hmap-stk{font-family:var(--mono);font-weight:700;color:var(--cyan)}
+.hmap-ivr-bar{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hmap-ivr-bg{flex:1;background:var(--bg);border-radius:3px;height:5px;overflow:hidden}
+.hmap-ivr-fill{height:100%;border-radius:3px}
+
+/* ── COMPARE TAB ── */
+.compare-input{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
+.compare-grid{display:grid;gap:0;overflow-x:auto}
+.cmp-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;min-width:600px}
+.cmp-table th{background:var(--bg4);padding:10px 14px;text-align:center;font-size:11px;font-weight:700;color:var(--cyan);border:1px solid var(--bdr2)}
+.cmp-table td{padding:10px 14px;text-align:center;border:1px solid var(--bdr);font-size:12px}
+.cmp-table .row-label{text-align:left;color:var(--tx2);background:var(--bg3);font-size:11px;font-weight:600;white-space:nowrap}
+.cmp-table .best-val{background:rgba(52,211,153,.12);color:var(--green);font-weight:700}
+.cmp-header-cell{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cmp-add-box{display:flex;gap:8px;align-items:center}
+
+/* ── POSITION SIZER TAB ── */
+.sizer-layout{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.sizer-controls{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content}
+.sizer-results{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sizer-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px}
+.sizer-card-title{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);font-family:var(--mono);font-weight:600;margin-bottom:14px;border-bottom:1px solid var(--bdr);padding-bottom:8px}
+.sizer-num{font-family:var(--mono);font-size:32px;font-weight:800;line-height:1;margin-bottom:4px}
+.sizer-lbl{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px}
+.kelly-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bdr)}
+.kelly-row:last-child{border-bottom:none}
+.kr-name{font-size:13px;color:var(--tx)}
+.kr-val{font-family:var(--mono);font-size:14px;font-weight:700}
+.kelly-bar-wrap{margin:12px 0}
+.kelly-bar-bg{background:var(--bg);border-radius:6px;height:12px;overflow:hidden;position:relative}
+.kelly-bar-fill{height:100%;border-radius:6px;transition:width .8s ease}
+.kelly-bar-label{font-size:10px;color:var(--tx3);margin-top:4px;font-family:var(--mono)}
+
+/* ── ALERTS TAB ── */
+.alerts-layout{display:grid;grid-template-columns:380px 1fr;gap:20px}
+.alerts-list{display:flex;flex-direction:column;gap:10px}
+.alert-item{background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.alert-icon{font-size:20px;flex-shrink:0}
+.alert-info{flex:1}
+.alert-name{font-weight:700;color:#fff;font-size:14px;margin-bottom:2px}
+.alert-meta{font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.alert-sched{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;font-family:var(--mono)}
+.sched-daily{background:rgba(56,189,248,.12);color:var(--cyan);border:1px solid rgba(56,189,248,.3)}
+.sched-weekly{background:rgba(192,132,252,.12);color:var(--purple);border:1px solid rgba(192,132,252,.3)}
+.sched-none{background:rgba(71,85,105,.12);color:var(--tx3);border:1px solid rgba(71,85,105,.3)}
+
+/* ── SETTINGS TAB ── */
+.settings-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px}
+.settings-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:24px}
+.settings-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.settings-sub{font-size:12px;color:var(--tx3);margin-bottom:20px}
+.settings-form{display:flex;flex-direction:column;gap:12px}
+
+
+/* ── HEATMAP TAB ── */
+.hmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:20px}
+.hmap-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:20px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.hmap-card:hover{border-color:var(--bdr2);transform:translateY(-2px)}
+.hmap-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:12px 12px 0 0}
+.hmap-sector{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.hmap-avg{font-family:var(--mono);font-size:28px;font-weight:800;line-height:1;margin:8px 0}
+.hmap-sub{font-size:11px;color:var(--tx3);display:flex;gap:14px;flex-wrap:wrap}
+.hmap-top-stocks{margin-top:12px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--bdr);padding-top:10px}
+.hmap-stock-row{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.hmap-stk{font-family:var(--mono);font-weight:700;color:var(--cyan)}
+.hmap-ivr-bar{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hmap-ivr-bg{flex:1;background:var(--bg);border-radius:3px;height:5px;overflow:hidden}
+.hmap-ivr-fill{height:100%;border-radius:3px}
+
+/* ── COMPARE TAB ── */
+.compare-input{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
+.compare-grid{display:grid;gap:0;overflow-x:auto}
+.cmp-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;min-width:600px}
+.cmp-table th{background:var(--bg4);padding:10px 14px;text-align:center;font-size:11px;font-weight:700;color:var(--cyan);border:1px solid var(--bdr2)}
+.cmp-table td{padding:10px 14px;text-align:center;border:1px solid var(--bdr);font-size:12px}
+.cmp-table .row-label{text-align:left;color:var(--tx2);background:var(--bg3);font-size:11px;font-weight:600;white-space:nowrap}
+.cmp-table .best-val{background:rgba(52,211,153,.12);color:var(--green);font-weight:700}
+.cmp-header-cell{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cmp-add-box{display:flex;gap:8px;align-items:center}
+
+/* ── POSITION SIZER TAB ── */
+.sizer-layout{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.sizer-controls{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content}
+.sizer-results{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sizer-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px}
+.sizer-card-title{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);font-family:var(--mono);font-weight:600;margin-bottom:14px;border-bottom:1px solid var(--bdr);padding-bottom:8px}
+.sizer-num{font-family:var(--mono);font-size:32px;font-weight:800;line-height:1;margin-bottom:4px}
+.sizer-lbl{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px}
+.kelly-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bdr)}
+.kelly-row:last-child{border-bottom:none}
+.kr-name{font-size:13px;color:var(--tx)}
+.kr-val{font-family:var(--mono);font-size:14px;font-weight:700}
+.kelly-bar-wrap{margin:12px 0}
+.kelly-bar-bg{background:var(--bg);border-radius:6px;height:12px;overflow:hidden;position:relative}
+.kelly-bar-fill{height:100%;border-radius:6px;transition:width .8s ease}
+.kelly-bar-label{font-size:10px;color:var(--tx3);margin-top:4px;font-family:var(--mono)}
+
+/* ── ALERTS TAB ── */
+.alerts-layout{display:grid;grid-template-columns:380px 1fr;gap:20px}
+.alerts-list{display:flex;flex-direction:column;gap:10px}
+.alert-item{background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.alert-icon{font-size:20px;flex-shrink:0}
+.alert-info{flex:1}
+.alert-name{font-weight:700;color:#fff;font-size:14px;margin-bottom:2px}
+.alert-meta{font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.alert-sched{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;font-family:var(--mono)}
+.sched-daily{background:rgba(56,189,248,.12);color:var(--cyan);border:1px solid rgba(56,189,248,.3)}
+.sched-weekly{background:rgba(192,132,252,.12);color:var(--purple);border:1px solid rgba(192,132,252,.3)}
+.sched-none{background:rgba(71,85,105,.12);color:var(--tx3);border:1px solid rgba(71,85,105,.3)}
+
+/* ── SETTINGS TAB ── */
+.settings-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px}
+.settings-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:24px}
+.settings-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.settings-sub{font-size:12px;color:var(--tx3);margin-bottom:20px}
+.settings-form{display:flex;flex-direction:column;gap:12px}
+
+@media(max-width:1100px)@media(max-width:1100px)
+/* ── HEATMAP TAB ── */
+.hmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:20px}
+.hmap-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:20px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.hmap-card:hover{border-color:var(--bdr2);transform:translateY(-2px)}
+.hmap-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;border-radius:12px 12px 0 0}
+.hmap-sector{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.hmap-avg{font-family:var(--mono);font-size:28px;font-weight:800;line-height:1;margin:8px 0}
+.hmap-sub{font-size:11px;color:var(--tx3);display:flex;gap:14px;flex-wrap:wrap}
+.hmap-top-stocks{margin-top:12px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--bdr);padding-top:10px}
+.hmap-stock-row{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.hmap-stk{font-family:var(--mono);font-weight:700;color:var(--cyan)}
+.hmap-ivr-bar{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hmap-ivr-bg{flex:1;background:var(--bg);border-radius:3px;height:5px;overflow:hidden}
+.hmap-ivr-fill{height:100%;border-radius:3px}
+
+/* ── COMPARE TAB ── */
+.compare-input{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;align-items:flex-end}
+.compare-grid{display:grid;gap:0;overflow-x:auto}
+.cmp-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;min-width:600px}
+.cmp-table th{background:var(--bg4);padding:10px 14px;text-align:center;font-size:11px;font-weight:700;color:var(--cyan);border:1px solid var(--bdr2)}
+.cmp-table td{padding:10px 14px;text-align:center;border:1px solid var(--bdr);font-size:12px}
+.cmp-table .row-label{text-align:left;color:var(--tx2);background:var(--bg3);font-size:11px;font-weight:600;white-space:nowrap}
+.cmp-table .best-val{background:rgba(52,211,153,.12);color:var(--green);font-weight:700}
+.cmp-header-cell{display:flex;flex-direction:column;align-items:center;gap:3px}
+.cmp-add-box{display:flex;gap:8px;align-items:center}
+
+/* ── POSITION SIZER TAB ── */
+.sizer-layout{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.sizer-controls{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:20px;height:fit-content}
+.sizer-results{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sizer-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px}
+.sizer-card-title{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--tx3);font-family:var(--mono);font-weight:600;margin-bottom:14px;border-bottom:1px solid var(--bdr);padding-bottom:8px}
+.sizer-num{font-family:var(--mono);font-size:32px;font-weight:800;line-height:1;margin-bottom:4px}
+.sizer-lbl{font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:1px}
+.kelly-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bdr)}
+.kelly-row:last-child{border-bottom:none}
+.kr-name{font-size:13px;color:var(--tx)}
+.kr-val{font-family:var(--mono);font-size:14px;font-weight:700}
+.kelly-bar-wrap{margin:12px 0}
+.kelly-bar-bg{background:var(--bg);border-radius:6px;height:12px;overflow:hidden;position:relative}
+.kelly-bar-fill{height:100%;border-radius:6px;transition:width .8s ease}
+.kelly-bar-label{font-size:10px;color:var(--tx3);margin-top:4px;font-family:var(--mono)}
+
+/* ── ALERTS TAB ── */
+.alerts-layout{display:grid;grid-template-columns:380px 1fr;gap:20px}
+.alerts-list{display:flex;flex-direction:column;gap:10px}
+.alert-item{background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.alert-icon{font-size:20px;flex-shrink:0}
+.alert-info{flex:1}
+.alert-name{font-weight:700;color:#fff;font-size:14px;margin-bottom:2px}
+.alert-meta{font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.alert-sched{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;font-family:var(--mono)}
+.sched-daily{background:rgba(56,189,248,.12);color:var(--cyan);border:1px solid rgba(56,189,248,.3)}
+.sched-weekly{background:rgba(192,132,252,.12);color:var(--purple);border:1px solid rgba(192,132,252,.3)}
+.sched-none{background:rgba(71,85,105,.12);color:var(--tx3);border:1px solid rgba(71,85,105,.3)}
+
+/* ── SETTINGS TAB ── */
+.settings-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px}
+.settings-card{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:24px}
+.settings-title{font-size:15px;font-weight:700;color:#fff;margin-bottom:4px}
+.settings-sub{font-size:12px;color:var(--tx3);margin-bottom:20px}
+.settings-form{display:flex;flex-direction:column;gap:12px}
+
+@media(max-width:1100px)@media(max-width:1100px){.scan-layout,.wl-layout,.port-layout,.sim-layout{grid-template-columns:1fr}.dgrid{grid-template-columns:1fr 1fr}.port-summary{grid-template-columns:1fr 1fr}.filters-panel,.sim-controls{position:static}}
+</style>
+</head>
+<body>
+<div id="errbar"></div>
+
+<header>
+  <div class="hdr">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <div class="logo-text">LEAP<span>S</span> PRO</div>
+      <span class="logo-badge">BETA</span>
+    </div>
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="scanner">&#9001; Scanner</button>
+      <button class="tab-btn" data-tab="watchlist">&#9733; Watchlist</button>
+      <button class="tab-btn" data-tab="portfolio">&#9783; Portfolio</button>
+      <button class="tab-btn" data-tab="simulator">&#9195; P&amp;L Simulator</button>
+      <button class="tab-btn" data-tab="heatmap">&#9732; Heatmap</button>
+      <button class="tab-btn" data-tab="compare">&#8660; Compare</button>
+      <button class="tab-btn" data-tab="sizer">&#8710; Position Sizer</button>
+      <button class="tab-btn" data-tab="alerts">&#9993; Alerts</button>
+      <button class="tab-btn" data-tab="settings">&#9881; Settings</button>
+    </nav>
+    <div class="hdr-stats">
+      <div class="hstat"><div class="hstat-val" id="hs1">--</div><div class="hstat-lbl">Scanned</div></div>
+      <div class="hstat"><div class="hstat-val" style="color:var(--green)" id="hs2">--</div><div class="hstat-lbl">Strong Buy</div></div>
+      <div class="hstat"><div class="hstat-val" style="color:var(--amber)" id="hs3">--</div><div class="hstat-lbl">Buy</div></div>
+      <div class="hstat"><div class="hstat-val" style="color:var(--tx3)" id="hs4">--</div><div class="hstat-lbl">Filtered</div></div>
+    </div>
+    <div class="hdr-time" id="clock"></div>
+  </div>
+</header>
+
+<div class="tape"><div class="tape-track" id="tape"><span class="tape-msg">Loading prices...</span></div></div>
+
+<div class="main">
+
+<!-- ═══════════════ SCANNER TAB ═══════════════ -->
+<div class="tab-panel active" id="tab-scanner">
+  <div class="scan-layout">
+
+    <!-- Left: Filters Panel -->
+    <div class="filters-panel">
+      <div>
+        <div class="fp-title">LEAPS Scanner Pro</div>
+        <div style="font-size:11px;color:var(--tx3);margin-top:3px">S&P 500 | Custom | Watchlist</div>
+      </div>
+
+      <!-- Scan Mode -->
+      <div class="fp-section">
+        <div class="fl" style="margin-bottom:8px">Scan Mode</div>
+        <div class="mode-group">
+          <button class="mode-pill on" data-mode="sp500">S&amp;P500</button>
+          <button class="mode-pill" data-mode="custom">Custom</button>
+          <button class="mode-pill" data-mode="watchlist">Watchlist</button>
+        </div>
+        <div id="custom-ticker-box" style="display:none;margin-top:10px">
+          <div class="fl" style="margin-bottom:5px">Custom Tickers</div>
+          <textarea class="fi fi-ta" id="custom-tickers" placeholder="AAPL, MSFT, NVDA, GOOGL&#10;(comma or space separated)"></textarea>
+        </div>
+        <div id="watchlist-scan-info" style="display:none;margin-top:8px">
+          <div style="font-size:11px;color:var(--tx3);background:var(--bg2);border-radius:6px;padding:8px 10px">
+            Will scan all tickers in your Watchlist tab.
+          </div>
+        </div>
+      </div>
+
+      <!-- Duration Filter -->
+      <div class="fp-section">
+        <div class="fl" style="margin-bottom:8px">Duration (Days to Expiry)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="fg"><label class="fl">Min Days</label><input class="fi fi-sm" id="f-min-days" type="number" value="365" min="30" max="730" step="30"></div>
+          <div class="fg"><label class="fl">Max Days</label><input class="fi fi-sm" id="f-max-days" type="number" value="730" min="90" max="1000" step="30"></div>
+        </div>
+      </div>
+
+      <!-- IV & Delta Filters -->
+      <div class="fp-section">
+        <div class="fl" style="margin-bottom:8px">Option Filters</div>
+        <div class="fg" style="margin-bottom:8px"><label class="fl">Max IV %</label><input class="fi fi-sm" id="f-iv" type="number" value="30" min="5" max="100" step="1"></div>
+        <div class="fg" style="margin-bottom:8px"><label class="fl">Min Delta</label><input class="fi fi-sm" id="f-delta" type="number" value="0.70" min="0.10" max="1.0" step="0.01"></div>
+        <div class="fg"><label class="fl">Min Open Interest</label><input class="fi fi-sm" id="f-oi" type="number" value="100" min="0" max="10000" step="50"></div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="fp-section" style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn-scan" id="bscan">&gt; SCAN</button>
+        <button class="btn-sm-full" id="btest">* Test Connection</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button class="btn-sm-full btn-amber" id="bcsv">&#8595; CSV</button>
+          <button class="btn-sm-full btn-amber" id="bxls">&#8595; Excel</button>
+        </div>
+      </div>
+
+      <!-- Test banner -->
+      <div id="tbanner" style="display:none;padding:10px;border-radius:8px;font-size:12px">
+        <span id="ticon" style="font-size:16px;font-family:monospace"></span>
+        <span id="tmsg" style="font-family:var(--mono);font-size:11px;margin-left:6px;word-break:break-word"></span>
+      </div>
+    </div>
+
+    <!-- Right: Results -->
+    <div>
+      <div class="prog" id="prog">
+        <div class="prog-top">
+          <div class="prog-lbl" id="plbl">Initialising...</div>
+          <div class="prog-pct" id="ppct">0%</div>
+        </div>
+        <div class="prog-bg"><div class="prog-fill" id="pbar" style="width:0%"></div></div>
+        <div class="prog-log" id="plog"></div>
+      </div>
+
+      <div id="tbar" style="display:none">
+        <div class="rtbar">
+          <div class="pills">
+            <button class="pill on" data-r="ALL">ALL</button>
+            <button class="pill sb" data-r="STRONG BUY">STRONG BUY</button>
+            <button class="pill buy" data-r="BUY">BUY</button>
+            <button class="pill hold" data-r="HOLD">HOLD</button>
+            <button class="pill" data-r="AVOID">AVOID</button>
+          </div>
+          <div class="tbar-r">
+            <select class="sel" id="ssec"><option value="ALL">All Sectors</option></select>
+            <select class="sel" id="ssort">
+              <option value="score">Sort: Score</option>
+              <option value="ivr">Sort: IVR (Low = cheap)</option>
+              <option value="iv">Sort: IV%</option>
+              <option value="delta">Sort: Delta</option>
+              <option value="days">Sort: Duration</option>
+              <option value="cost">Sort: Cheapest</option>
+              <option value="be_pct">Sort: Break-even % (easiest)</option>
+              <option value="leaps_return">Sort: LEAPS Return %</option>
+              <option value="leverage_mult">Sort: Leverage</option>
+            </select>
+            <span class="rc" id="rcount"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="results">
+        <div class="empty">
+          <div class="empty-icon">&#128225;</div>
+          <div class="empty-title">LEAPS Scanner Pro</div>
+          <div class="empty-sub">Select a scan mode, set your filters, then click <strong style="color:var(--cyan)">&gt; SCAN</strong>. Or click <strong style="color:var(--cyan)">* Test Connection</strong> first to verify Yahoo Finance is reachable.</div>
+          <div class="ftags">
+            <span class="ftag">503 S&P500 Stocks</span>
+            <span class="ftag">Custom Tickers</span>
+            <span class="ftag">Watchlist Scan</span>
+            <span class="ftag">IV Rank (IVR)</span>
+            <span class="ftag">All 5 Greeks</span>
+            <span class="ftag">Break-even</span>
+          </div>
+        </div>
+      </div>
+      <div class="disc">Data from Yahoo Finance - may be 15 min delayed. Educational use only. Options involve substantial risk. Verify with your broker.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ WATCHLIST TAB ═══════════════ -->
+<div class="tab-panel" id="tab-watchlist">
+  <div class="wl-layout">
+    <!-- Add Ticker -->
+    <div>
+      <div class="wl-add-card">
+        <div class="section-hdr">
+          <div>
+            <div class="section-title">&#9733; Watchlist</div>
+            <div class="section-sub">Track stocks for LEAPS opportunities</div>
+          </div>
+        </div>
+        <div class="fg" style="margin-bottom:10px">
+          <label class="fl">Ticker Symbol</label>
+          <input class="fi" id="wl-ticker" placeholder="e.g. AAPL" style="text-transform:uppercase">
+        </div>
+        <div class="fg" style="margin-bottom:12px">
+          <label class="fl">Note (optional)</label>
+          <input class="fi fi-sm" id="wl-note" placeholder="Why you're watching this...">
+        </div>
+        <button class="btn-scan" id="wl-add-btn" style="animation:none">+ Add to Watchlist</button>
+        <div style="margin-top:16px;border-top:1px solid var(--bdr);padding-top:14px">
+          <button class="btn-scan" id="wl-scan-btn" style="animation:none;background:linear-gradient(135deg,var(--green),#0ea5e9)">&#9654; Scan My Watchlist</button>
+          <div style="font-size:10px;color:var(--tx3);text-align:center;margin-top:6px">Runs LEAPS scan on all watchlist tickers</div>
+        </div>
+      </div>
+    </div>
+    <!-- Watchlist items -->
+    <div>
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">My Watchlist</div>
+          <div class="section-sub" id="wl-count">0 stocks</div>
+        </div>
+      </div>
+      <div class="wl-list" id="wl-list">
+        <div class="wl-empty">&#9733; Your watchlist is empty. Add tickers to track LEAPS opportunities.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PORTFOLIO TAB ═══════════════ -->
+<div class="tab-panel" id="tab-portfolio">
+  <div class="port-summary">
+    <div class="port-stat"><div class="port-stat-val" id="ps-positions">0</div><div class="port-stat-lbl">Open Positions</div></div>
+    <div class="port-stat"><div class="port-stat-val" id="ps-cost">$0</div><div class="port-stat-lbl">Total Cost</div></div>
+    <div class="port-stat"><div class="port-stat-val" id="ps-pnl" style="color:var(--green)">$0</div><div class="port-stat-lbl">Unrealised P&amp;L</div></div>
+    <div class="port-stat"><div class="port-stat-val" id="ps-pct" style="color:var(--green)">0%</div><div class="port-stat-lbl">Return %</div></div>
+  </div>
+  <div class="port-layout">
+    <!-- Add Position -->
+    <div>
+      <div class="port-add-card">
+        <div class="section-title" style="margin-bottom:16px">+ Add Position</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fg"><label class="fl">Ticker</label><input class="fi fi-sm" id="pt-ticker" placeholder="AAPL" style="text-transform:uppercase"></div>
+          <div class="fg"><label class="fl">Contracts</label><input class="fi fi-sm" id="pt-contracts" type="number" value="1" min="1"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fg"><label class="fl">Strike Price</label><input class="fi fi-sm" id="pt-strike" type="number" placeholder="170"></div>
+          <div class="fg"><label class="fl">Premium Paid</label><input class="fi fi-sm" id="pt-premium" type="number" placeholder="42.50" step="0.01"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fg"><label class="fl">Expiry Date</label><input class="fi fi-sm" id="pt-expiry" type="date"></div>
+          <div class="fg"><label class="fl">Entry Date</label><input class="fi fi-sm" id="pt-entry-date" type="date"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div class="fg"><label class="fl">IV at Entry %</label><input class="fi fi-sm" id="pt-iv" type="number" placeholder="24" step="0.1"></div>
+          <div class="fg"><label class="fl">Notes</label><input class="fi fi-sm" id="pt-notes" placeholder="Optional"></div>
+        </div>
+        <button class="btn-scan" id="pt-add-btn" style="animation:none">+ Add Position</button>
+      </div>
+    </div>
+    <!-- Position list -->
+    <div>
+      <div class="section-hdr">
+        <div>
+          <div class="section-title">Open Positions</div>
+          <div class="section-sub">Live P&amp;L calculated using Black-Scholes</div>
+        </div>
+        <button class="btn-sm-full" style="width:auto;padding:6px 14px" id="pt-refresh-btn">&#8635; Refresh P&amp;L</button>
+      </div>
+      <div class="port-list" id="port-list">
+        <div class="port-empty">&#9783; No positions yet. Add your first LEAPS position above.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SIMULATOR TAB ═══════════════ -->
+<div class="tab-panel" id="tab-simulator">
+  <div class="sim-layout">
+    <!-- Controls -->
+    <div class="sim-controls">
+      <div class="section-title" style="margin-bottom:4px">P&amp;L Simulator</div>
+      <div style="font-size:11px;color:var(--tx3);margin-bottom:18px">Model LEAPS value across price &amp; time scenarios</div>
+
+      <div style="margin-bottom:10px">
+        <div class="fl" style="margin-bottom:6px">Quick-fill from Ticker</div>
+        <div style="display:flex;gap:6px">
+          <input class="fi fi-sm" id="sim-lookup" placeholder="AAPL" style="flex:1;text-transform:uppercase">
+          <button class="btn-sm-full" id="sim-lookup-btn" style="width:auto;padding:7px 14px">Fill</button>
+        </div>
+      </div>
+
+      <div class="fp-section">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fg"><label class="fl">Stock Price</label><input class="fi fi-sm" id="sim-price" type="number" placeholder="215" step="0.01"></div>
+          <div class="fg"><label class="fl">Strike Price</label><input class="fi fi-sm" id="sim-strike" type="number" placeholder="170" step="1"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="fg"><label class="fl">Premium Paid</label><input class="fi fi-sm" id="sim-premium" type="number" placeholder="42.50" step="0.01"></div>
+          <div class="fg"><label class="fl">IV %</label><input class="fi fi-sm" id="sim-iv" type="number" placeholder="24" step="0.1"></div>
+        </div>
+        <div class="fg" style="margin-bottom:12px">
+          <label class="fl">Days to Expiry</label>
+          <input class="fi fi-sm" id="sim-days" type="number" placeholder="500" step="1">
+        </div>
+        <button class="btn-run" id="sim-run-btn">&#9654; Run Simulation</button>
+      </div>
+      <div class="tip" style="margin-top:12px">
+        <b>How to read:</b> Each cell shows P&amp;L per contract. Rows = time remaining. Columns = stock price. Green = profit, Red = loss.
+      </div>
+    </div>
+    <!-- Simulator output -->
+    <div class="sim-result" id="sim-result">
+      <div class="empty" style="border:none">
+        <div class="empty-icon">&#9195;</div>
+        <div class="empty-title">P&amp;L Simulator</div>
+        <div class="empty-sub">Enter your option parameters on the left (or use Quick-fill to load from a ticker), then click Run Simulation to see how your LEAPS performs across all price and time scenarios.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════ HEATMAP TAB ═══════════════ -->
+<div class="tab-panel" id="tab-heatmap">
+  <div class="section-hdr">
+    <div>
+      <div class="section-title">&#9732; Sector Rotation Heatmap</div>
+      <div class="section-sub">Average LEAPS score and IV Rank by sector — identifies where the best opportunities are clustering</div>
+    </div>
+    <button class="btn-sm-full" id="hmap-refresh-btn" style="width:auto;padding:8px 18px">&#8635; Refresh</button>
+  </div>
+  <div id="hmap-container">
+    <div class="empty"><div class="empty-icon">&#9732;</div>
+    <div class="empty-title">No scan data yet</div>
+    <div class="empty-sub">Run a scan in the Scanner tab first, then come back here to see the sector heatmap.</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ COMPARE TAB ═══════════════ -->
+<div class="tab-panel" id="tab-compare">
+  <div class="section-hdr">
+    <div>
+      <div class="section-title">&#8660; LEAPS Comparison Tool</div>
+      <div class="section-sub">Side-by-side comparison of up to 4 LEAPS candidates across all metrics</div>
+    </div>
+  </div>
+  <div class="compare-input">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input class="fi fi-sm" id="cmp-t1" placeholder="AAPL" style="width:90px;text-transform:uppercase">
+      <input class="fi fi-sm" id="cmp-t2" placeholder="MSFT" style="width:90px;text-transform:uppercase">
+      <input class="fi fi-sm" id="cmp-t3" placeholder="NVDA" style="width:90px;text-transform:uppercase">
+      <input class="fi fi-sm" id="cmp-t4" placeholder="GOOGL" style="width:90px;text-transform:uppercase">
+    </div>
+    <button class="btn-scan" id="cmp-run-btn" style="animation:none;padding:10px 24px;width:auto">Compare</button>
+    <div style="font-size:11px;color:var(--tx3)">Pulls from scan cache or fetches live. Max 4 tickers.</div>
+  </div>
+  <div id="cmp-result">
+    <div class="empty"><div class="empty-icon">&#8660;</div>
+    <div class="empty-title">Enter tickers to compare</div>
+    <div class="empty-sub">Enter 2–4 ticker symbols above. Stocks already in your scan results load instantly; others are fetched live.</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ POSITION SIZER TAB ═══════════════ -->
+<div class="tab-panel" id="tab-sizer">
+  <div class="section-hdr">
+    <div>
+      <div class="section-title">&#8710; Position Sizing Calculator</div>
+      <div class="section-sub">Kelly Criterion-based position sizing — mathematically optimal contract allocation based on your edge and account size</div>
+    </div>
+  </div>
+  <div class="sizer-layout">
+    <div class="sizer-controls">
+      <div class="fl" style="margin-bottom:16px">Your Parameters</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="fg"><label class="fl">Account Size ($)</label><input class="fi fi-sm" id="sz-account" type="number" value="25000" step="1000"></div>
+        <div class="fg"><label class="fl">Premium Per Share ($)</label><input class="fi fi-sm" id="sz-premium" type="number" value="35" step="0.5"></div>
+        <div class="fg"><label class="fl">Win Probability (%)</label><input class="fi fi-sm" id="sz-winprob" type="number" value="55" min="1" max="99" step="1">
+          <div style="font-size:10px;color:var(--tx3);margin-top:3px">% of trades that expire profitable. 50-65% is typical for ITM LEAPS.</div></div>
+        <div class="fg"><label class="fl">Average Win (× premium)</label><input class="fi fi-sm" id="sz-avgwin" type="number" value="0.80" step="0.05">
+          <div style="font-size:10px;color:var(--tx3);margin-top:3px">e.g. 0.8 = win 80% of premium paid. 1.5 = win 150%.</div></div>
+        <div class="fg"><label class="fl">Average Loss (× premium)</label><input class="fi fi-sm" id="sz-avgloss" type="number" value="1.0" step="0.05">
+          <div style="font-size:10px;color:var(--tx3);margin-top:3px">Usually 1.0 = lose entire premium. Lower if you cut losses early.</div></div>
+        <div class="fg"><label class="fl">Max Risk Per Trade (%)</label><input class="fi fi-sm" id="sz-maxrisk" type="number" value="5" min="1" max="25" step="0.5">
+          <div style="font-size:10px;color:var(--tx3);margin-top:3px">Safety cap. Kelly may recommend more — this overrides it.</div></div>
+        <button class="btn-run" id="sz-run-btn">&#9654; Calculate Position Size</button>
+      </div>
+    </div>
+    <div id="sizer-output">
+      <div class="empty" style="border:none">
+        <div class="empty-icon">&#8710;</div>
+        <div class="empty-title">Set your parameters</div>
+        <div class="empty-sub">Enter your account size, premium, and estimated win rate, then click Calculate. The Kelly Criterion will tell you exactly how much to allocate.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ ALERTS TAB ═══════════════ -->
+<div class="tab-panel" id="tab-alerts">
+  <div class="alerts-layout">
+    <!-- Save new scan -->
+    <div>
+      <div class="wl-add-card" style="margin-bottom:16px">
+        <div class="section-title" style="margin-bottom:4px">&#9993; Save Current Scan</div>
+        <div style="font-size:11px;color:var(--tx3);margin-bottom:16px">Save your current scanner settings as an alert with optional schedule</div>
+        <div class="fg" style="margin-bottom:10px">
+          <label class="fl">Alert Name</label>
+          <input class="fi fi-sm" id="alert-name" placeholder="e.g. Weekly S&P500 Scan">
+        </div>
+        <div class="fg" style="margin-bottom:10px">
+          <label class="fl">Schedule</label>
+          <select class="fi fi-sm" id="alert-schedule">
+            <option value="none">Manual only (no schedule)</option>
+            <option value="daily">Daily (every morning 7am)</option>
+            <option value="weekly">Weekly (every Monday 7am)</option>
+          </select>
+        </div>
+        <button class="btn-scan" id="alert-save-btn" style="animation:none;margin-bottom:6px">&#9997; Save Current Scan as Alert</button>
+        <div style="font-size:10px;color:var(--tx3);text-align:center">Saves current scanner mode, tickers and filters</div>
+      </div>
+      <div class="wl-add-card">
+        <div class="section-title" style="margin-bottom:4px">&#9993; Email Settings</div>
+        <div style="font-size:11px;color:var(--tx3);margin-bottom:14px">Configure where to send scan result emails</div>
+        <div class="fg" style="margin-bottom:8px">
+          <label class="fl">Send Results To</label>
+          <input class="fi fi-sm" id="q-email-to" type="email" placeholder="you@example.com">
+        </div>
+        <button class="btn-sm-full" id="q-email-save-btn" style="margin-bottom:6px">Save Email Address</button>
+        <div style="font-size:10px;color:var(--tx3);text-align:center">For full SMTP config go to Settings tab</div>
+      </div>
+    </div>
+    <!-- Saved alerts list -->
+    <div>
+      <div class="section-hdr">
+        <div><div class="section-title">Saved Alerts</div><div class="section-sub" id="alerts-count">0 alerts</div></div>
+      </div>
+      <div class="alerts-list" id="alerts-list">
+        <div class="wl-empty">&#9993; No alerts yet. Save a scan above to create your first alert.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SETTINGS TAB ═══════════════ -->
+<div class="tab-panel" id="tab-settings">
+  <div class="section-title" style="margin-bottom:4px">&#9881; Settings</div>
+  <div style="font-size:12px;color:var(--tx3);margin-bottom:24px">Configure email notifications for scheduled scan alerts</div>
+  <div class="settings-layout">
+    <div class="settings-card">
+      <div class="settings-title">&#9993; Email Configuration</div>
+      <div class="settings-sub">LEAPS Scanner sends HTML emails with scan results via your SMTP server. Gmail recommended.</div>
+      <div class="settings-form">
+        <div class="fg"><label class="fl">Send Alerts To (your email)</label><input class="fi fi-sm" id="s-email-to" type="email" placeholder="you@example.com"></div>
+        <div class="fg"><label class="fl">SMTP Host</label><input class="fi fi-sm" id="s-smtp-host" value="smtp.gmail.com" placeholder="smtp.gmail.com"></div>
+        <div class="fg"><label class="fl">SMTP Port</label><input class="fi fi-sm" id="s-smtp-port" type="number" value="587"></div>
+        <div class="fg"><label class="fl">SMTP Username (your Gmail address)</label><input class="fi fi-sm" id="s-smtp-user" type="email" placeholder="sender@gmail.com"></div>
+        <div class="fg"><label class="fl">SMTP Password / App Password</label><input class="fi fi-sm" id="s-smtp-pass" type="password" placeholder="Gmail App Password"></div>
+        <div style="background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.2);border-radius:8px;padding:12px;font-size:11px;color:var(--tx2);line-height:1.7">
+          <b style="color:var(--cyan)">Gmail setup:</b> Go to Google Account → Security → 2-Step Verification → App Passwords. Generate an App Password for "Mail" and paste it above. Never use your main Gmail password.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn-scan" id="s-save-btn" style="animation:none">&#10003; Save Settings</button>
+          <button class="btn-sm-full" id="s-test-btn">&#9993; Send Test Email</button>
+        </div>
+        <div id="s-status" style="font-size:12px;font-family:var(--mono);text-align:center;display:none"></div>
+      </div>
+    </div>
+    <div class="settings-card">
+      <div class="settings-title">&#128161; How Email Alerts Work</div>
+      <div class="settings-sub">Step-by-step guide</div>
+      <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:var(--tx2)">
+        <div style="display:flex;gap:12px"><span style="color:var(--cyan);font-family:var(--mono);font-weight:700;flex-shrink:0">1.</span><span>Configure your Gmail SMTP credentials above and click <b>Save Settings</b></span></div>
+        <div style="display:flex;gap:12px"><span style="color:var(--cyan);font-family:var(--mono);font-weight:700;flex-shrink:0">2.</span><span>Click <b>Send Test Email</b> to verify everything is working</span></div>
+        <div style="display:flex;gap:12px"><span style="color:var(--cyan);font-family:var(--mono);font-weight:700;flex-shrink:0">3.</span><span>Go to the Scanner tab, run a scan, then click <b>Save as Alert</b></span></div>
+        <div style="display:flex;gap:12px"><span style="color:var(--cyan);font-family:var(--mono);font-weight:700;flex-shrink:0">4.</span><span>Choose <b>Daily</b> or <b>Weekly</b> schedule — the scan runs automatically and emails you results</span></div>
+        <div style="display:flex;gap:12px"><span style="color:var(--cyan);font-family:var(--mono);font-weight:700;flex-shrink:0">5.</span><span>Go to the <b>Alerts tab</b> to manage saved scans, run them manually, or delete them</span></div>
+      </div>
+      <div style="margin-top:20px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);border-radius:8px;padding:12px;font-size:11px;color:var(--amber);line-height:1.7">
+        <b>Note:</b> Scheduled scans run at 7:00 AM in the server timezone while the app is running. On Railway, the server may sleep on the free tier — upgrade to Hobby ($5/month) for always-on scheduling.
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .main -->
+
+<script>
+(function() {
+"use strict";
+
+// ── State ──────────────────────────────────────────────────────
+var allResults=[], rFilter="ALL", sortKey="score", sortAsc=false;
+var expanded=null, polling=null, scanning=false, scanMode="sp500";
+
+// ── Utilities ─────────────────────────────────────────────────
+function showErr(msg){
+  var el=document.getElementById("errbar");
+  el.textContent="[!] "+msg; el.style.display="block";
+  clearTimeout(el._t); el._t=setTimeout(function(){el.style.display="none";},8000);
+}
+
+function fmtMoney(v){
+  if(v==null) return "--";
+  if(Math.abs(v)>=1e9) return "$"+(v/1e9).toFixed(1)+"B";
+  if(Math.abs(v)>=1e6) return "$"+(v/1e6).toFixed(1)+"M";
+  if(Math.abs(v)>=1e3) return "$"+(v/1e3).toFixed(1)+"K";
+  return "$"+parseFloat(v).toFixed(2);
+}
+
+function showLoad(el,msg){el.innerHTML='<div style="padding:40px;text-align:center;color:var(--tx3);font-family:var(--mono);font-size:13px">'+msg+'</div>';}
+
+// ── Tab navigation ─────────────────────────────────────────────
+document.querySelectorAll(".tab-btn").forEach(function(btn){
+  btn.addEventListener("click",function(){
+    document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active");});
+    document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+    btn.classList.add("active");
+    var tab=btn.getAttribute("data-tab");
+    document.getElementById("tab-"+tab).classList.add("active");
+    if(tab==="watchlist") loadWatchlist();
+    if(tab==="portfolio") loadPortfolio();
+  });
+});
+
+// ── Clock ──────────────────────────────────────────────────────
+function tick(){
+  var n=new Date();
+  document.getElementById("clock").textContent=
+    n.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})+"  "+
+    n.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+setInterval(tick,1000); tick();
+
+// ── Ticker tape ────────────────────────────────────────────────
+function buildTape(data){
+  var track=document.getElementById("tape");
+  if(!data||!data.length) return;
+  function mk(arr){
+    return arr.map(function(d){
+      var px=d.price!=null?"$"+d.price.toFixed(2):"--";
+      var pct,cls;
+      if(d.changePct!=null){pct=(d.up?"+ ":"- ")+Math.abs(d.changePct).toFixed(2)+"%";cls=d.up?"t-up":"t-dn";}
+      else{pct="--";cls="t-na";}
+      return '<span class="tape-item"><span class="t-sym">'+d.ticker+'</span><span class="t-px">'+px+'</span><span class="'+cls+'">'+pct+'</span></span>';
+    }).join("");
+  }
+  track.innerHTML=mk(data)+mk(data);
+  track.style.animationDuration=Math.max(40,data.length*160/8)+"s";
+}
+async function loadTape(){
+  try{var r=await fetch("/api/ticker");buildTape(await r.json());}
+  catch(e){document.getElementById("tape").innerHTML='<span class="tape-msg">Price data unavailable</span>';}
+}
+setTimeout(function(){loadTape();setInterval(loadTape,300000);},8000);
+
+// ── Scan mode pills ────────────────────────────────────────────
+document.querySelectorAll(".mode-pill").forEach(function(p){
+  p.addEventListener("click",function(){
+    document.querySelectorAll(".mode-pill").forEach(function(x){x.classList.remove("on");});
+    p.classList.add("on"); scanMode=p.getAttribute("data-mode");
+    document.getElementById("custom-ticker-box").style.display=scanMode==="custom"?"block":"none";
+    document.getElementById("watchlist-scan-info").style.display=scanMode==="watchlist"?"block":"none";
+  });
+});
+
+// ── Test connection ────────────────────────────────────────────
+async function testConn(){
+  var btn=document.getElementById("btest");
+  btn.textContent="Testing..."; btn.disabled=true;
+  var banner=document.getElementById("tbanner");
+  try{
+    var r=await fetch("/api/test"); var d=await r.json();
+    document.getElementById("ticon").textContent=d.ok?"[OK]":"[ERR]";
+    document.getElementById("tmsg").textContent=d.msg;
+    banner.style.display="flex";
+    banner.style.background=d.ok?"rgba(52,211,153,.1)":"rgba(248,113,113,.1)";
+    banner.style.border="1px solid "+(d.ok?"rgba(52,211,153,.3)":"rgba(248,113,113,.3)");
+    banner.style.color=d.ok?"var(--green)":"var(--red)";
+  }catch(e){
+    document.getElementById("ticon").textContent="[ERR]";
+    document.getElementById("tmsg").textContent="Cannot reach server — is app.py running?";
+    banner.style.display="flex"; banner.style.background="rgba(248,113,113,.1)"; banner.style.color="var(--red)";
+  }
+  btn.textContent="* Test Connection"; btn.disabled=false;
+}
+
+// ── Scanner ────────────────────────────────────────────────────
+async function startScan(){
+  var btn=document.getElementById("bscan");
+  if(scanning){
+    try{await fetch("/api/scan/stop",{method:"POST"});}catch(e){}
+    scanning=false; clearInterval(polling);
+    btn.textContent="&gt; SCAN"; btn.classList.remove("stop"); return;
+  }
+  var filters={
+    max_iv:    parseFloat(document.getElementById("f-iv").value)||30,
+    min_delta: parseFloat(document.getElementById("f-delta").value)||0.70,
+    min_days:  parseInt(document.getElementById("f-min-days").value)||365,
+    max_days:  parseInt(document.getElementById("f-max-days").value)||730,
+    min_oi:    parseInt(document.getElementById("f-oi").value)||100,
+    mode:      scanMode,
+  };
+  if(scanMode==="custom"){
+    filters.custom_tickers=document.getElementById("custom-tickers").value;
+    if(!filters.custom_tickers.trim()){showErr("Enter at least one ticker in the Custom Tickers box.");return;}
+  }
+  var res;
+  try{res=await fetch("/api/scan/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(filters)});}
+  catch(e){showErr("Cannot reach app.py. Run: python3 app.py");return;}
+  if(!res.ok){var bd={};try{bd=await res.json();}catch(e){}showErr(bd.error||"Scan error — try refreshing.");return;}
+
+  var data=await res.json();
+  scanning=true; allResults=[]; expanded=null;
+  btn.innerHTML="&#9632; STOP"; btn.classList.add("stop");
+  document.getElementById("prog").classList.add("on");
+  document.getElementById("tbar").style.display="none";
+  document.getElementById("results").innerHTML="";
+  document.getElementById("pbar").style.width="0%";
+  document.getElementById("ppct").textContent="0%";
+  document.getElementById("plog").innerHTML="";
+  // Update total in state
+  document.getElementById("plbl").textContent="Scanning "+data.total+" stocks...";
+  polling=setInterval(pollStatus,900);
+}
+
+async function pollStatus(){
+  try{
+    var r=await fetch("/api/scan/status"); if(!r.ok) return;
+    var d=await r.json();
+    var pct=d.total>0?Math.round(d.progress/d.total*100):0;
+    document.getElementById("pbar").style.width=pct+"%";
+    document.getElementById("ppct").textContent=pct+"%";
+    document.getElementById("plbl").textContent=d.running?("Fetching "+d.current+"..."):d.done?"Scan complete":"--";
+    if(d.log&&d.log.length){
+      document.getElementById("plog").innerHTML=d.log.slice(-25).reverse().map(function(l){
+        return '<div class="'+(l.status==="pass"?"log-ok":"log-no")+'">'+(l.status==="pass"?"[+]":"[-]")+" "+l.ticker+"  "+l.msg+"</div>";
+      }).join("");
+    }
+    allResults=d.results||[];
+    document.getElementById("hs1").textContent=allResults.length;
+    document.getElementById("hs2").textContent=allResults.filter(function(x){return x.rating==="STRONG BUY";}).length;
+    document.getElementById("hs3").textContent=allResults.filter(function(x){return x.rating==="BUY";}).length;
+    document.getElementById("hs4").textContent=d.filtered||0;
+    if(allResults.length>0){document.getElementById("tbar").style.display="block";populateSectors();render();}
+    if(d.done||!d.running){
+      clearInterval(polling);scanning=false;
+      var b=document.getElementById("bscan");
+      b.innerHTML="&#8635; RE-SCAN"; b.classList.remove("stop");
+    }
+  }catch(e){}
+}
+
+// ── Render helpers ─────────────────────────────────────────────
+var SCOL={Technology:"#38bdf8",Financials:"#34d399",Healthcare:"#f472b6","Consumer Disc.":"#fbbf24",Industrials:"#67e8f9","Consumer Staples":"#a78bfa",Energy:"#fb923c",Materials:"#facc15","Real Estate":"#f472b6","Comm. Services":"#4ade80"};
+function sctag(s){var c=SCOL[s]||"#94a3b8";return '<span class="stag" style="background:'+c+'18;color:'+c+';border:1px solid '+c+'33">'+s+"</span>";}
+function badge(r){var m={SB:"bSB",BUY:"bBU",HOLD:"bHO",AV:"bAV"};var k=r==="STRONG BUY"?"SB":r==="BUY"?"BUY":r==="HOLD"?"HOLD":"AV";return '<span class="badge '+(m[k]||"bAV")+'">'+r+"</span>";}
+function scCls(v){return v>=8?"sc-h":v>=6?"sc-m":v>=4?"sc-l":"sc-b";}
+function ivCls(v){return (!v||v===0)?"":v<22?"iv-lo":v<35?"iv-md":"iv-hi";}
+function ivrCls(v){return v==null?"dim":v<30?"ivr-lo":v<60?"ivr-mid":"ivr-hi";}
+function val(v,pre,suf){if(v==null||v===0||v==="") return '<span class="dim">--</span>';return (pre||"")+v+(suf||"");}
+function drow(k,v){return '<div class="di"><span class="dk">'+k+'</span><span class="dv">'+v+"</span></div>";}
+
+function leapsCard(r){
+  var tgt=r.analyst_tgt,str=r.strike,prem=r.premium;
+  var lr=r.leaps_return,sr=r.stock_return,lm=r.leverage_mult,intr=r.intrinsic_at_tgt;
+  if(!tgt||!prem) return '<div style="color:var(--tx3);font-size:12px;padding:6px 0">No analyst target -- cannot estimate return.</div>';
+  var lrCol=lr==null?"var(--tx3)":lr>=50?"var(--green)":lr>=0?"var(--amber)":lr>=-30?"var(--orange)":"var(--red)";
+  var srCol=sr==null?"var(--tx3)":sr>=0?"var(--green)":"var(--red)";
+  var h='<div class="formula-box"><div class="f-title">Calculation</div><div class="f-body">';
+  h+='Intrinsic = max(0, <b style="color:var(--cyan)">$'+tgt+'</b> - <b style="color:var(--cyan)">$'+str+'</b>) = <b style="color:var(--green)">$'+(intr!=null?intr:0)+'</b><br>';
+  h+='LEAPS Ret = (<b style="color:var(--green)">$'+(intr!=null?intr:0)+'</b> - <b style="color:var(--amber)">$'+prem+'</b>) / <b style="color:var(--amber)">$'+prem+'</b> x 100';
+  h+="</div></div>";
+  h+=drow("Analyst Target","$"+tgt);
+  h+=drow("Intrinsic @ Tgt",intr!=null?"$"+intr:"$0");
+  h+=drow("Premium Paid","$"+prem+" ($"+(prem*100).toLocaleString()+"/ctr)");
+  h+=drow("Stock Return %",'<span style="color:'+srCol+'">'+(sr!=null?sr+"%":"--")+"</span>");
+  h+=drow("LEAPS Return %",'<span style="color:'+lrCol+';font-weight:700;font-size:15px">'+(lr!=null?lr+"%":"--")+"</span>");
+  h+=drow("Leverage",lm!=null?'<span class="lev">'+lm+"x vs stock</span>":"--");
+  h+='<div class="tip"><b>Note:</b> Based on analyst consensus target. Actual returns depend on IV, time decay, and price path.</div>';
+  return h;
+}
+
+// ── Filters ────────────────────────────────────────────────────
+document.querySelector(".pills").addEventListener("click",function(e){
+  var p=e.target.closest(".pill"); if(!p) return;
+  document.querySelectorAll(".pill").forEach(function(x){x.classList.remove("on");});
+  p.classList.add("on"); rFilter=p.getAttribute("data-r"); render();
+});
+document.getElementById("ssec").addEventListener("change",render);
+document.getElementById("ssort").addEventListener("change",function(){sortKey=this.value;render();});
+
+function populateSectors(){
+  var sel=document.getElementById("ssec"),cur=sel.value;
+  var secs=["ALL"].concat(Array.from(new Set(allResults.map(function(r){return r.sector;}).filter(Boolean))).sort());
+  sel.innerHTML=secs.map(function(s){return '<option value="'+s+'">'+s+"</option>";}).join("");
+  if(secs.indexOf(cur)>-1) sel.value=cur;
+}
+
+// ── Render table ───────────────────────────────────────────────
+function render(){
+  var sec=document.getElementById("ssec").value;
+  sortKey=document.getElementById("ssort").value;
+  var rows=allResults.filter(function(r){
+    if(rFilter!=="ALL"&&r.rating!==rFilter) return false;
+    if(sec!=="ALL"&&r.sector!==sec) return false;
+    return true;
+  });
+  rows.sort(function(a,b){
+    var av=parseFloat(a[sortKey])||0,bv=parseFloat(b[sortKey])||0;
+    if(sortKey==="iv"||sortKey==="cost"||sortKey==="be_pct"||sortKey==="ivr"){av=parseFloat(a[sortKey])||9999;bv=parseFloat(b[sortKey])||9999;return sortAsc?bv-av:av-bv;}
+    return sortAsc?av-bv:bv-av;
+  });
+  document.getElementById("rcount").textContent=rows.length+" stocks";
+  if(!rows.length){
+    document.getElementById("results").innerHTML='<div class="empty"><div class="empty-icon">&#128269;</div><div class="empty-title">No matches</div><div class="empty-sub">Try relaxing the IV or Delta filters.</div></div>';
+    return;
+  }
+  var HDRS=[
+    {l:"#",k:null},{l:"Ticker",k:"ticker"},{l:"Name",k:"name"},{l:"Sector",k:"sector"},
+    {l:"Rating",k:"rating"},{l:"Score",k:"score"},{l:"IVR%",k:"ivr"},
+    {l:"Price",k:"price"},{l:"Expiry",k:"expiry"},{l:"Days",k:"days"},
+    {l:"Strike",k:"strike"},{l:"B/E",k:"be_price"},{l:"B/E%",k:"be_pct"},
+    {l:"IV%",k:"iv"},{l:"Delta",k:"delta"},{l:"Gamma",k:"gamma"},
+    {l:"Theta/d",k:"theta"},{l:"Vega/1%",k:"vega"},
+    {l:"Premium",k:"premium"},{l:"$/Ctr",k:"cost"},
+    {l:"LEAPS%",k:"leaps_return"},{l:"Leverage",k:"leverage_mult"},
+  ];
+  var thead=HDRS.map(function(c){
+    var cls=(c.k===sortKey?"sorted":"")+(c.k===sortKey&&sortAsc?" asc":"");
+    var oc=c.k?' data-sort="'+c.k+'"':"";
+    return "<th"+oc+' class="'+cls.trim()+'">'+c.l+"</th>";
+  }).join("");
+
+  var tbody=rows.map(function(r,i){
+    var isExp=expanded===r.ticker;
+    var tr='<tr data-ticker="'+r.ticker+'" class="'+(isExp?"exp":"")+'" style="animation-delay:'+Math.min(i,20)*0.025+'s">';
+    tr+='<td class="c-rk">'+(i+1)+"</td>";
+    tr+='<td class="c-tk">'+r.ticker+"</td>";
+    tr+='<td class="c-nm">'+( r.name||r.ticker)+"</td>";
+    tr+="<td>"+sctag(r.sector||"?")+"</td>";
+    tr+="<td>"+badge(r.rating)+"</td>";
+    tr+='<td><span class="sc '+scCls(r.score)+'">'+r.score+"</span></td>";
+    tr+='<td class="'+ivrCls(r.ivr)+'">'+(r.ivr!=null?r.ivr+"%":"--")+"</td>";
+    tr+='<td class="cy">'+(r.price!=null?"$"+r.price:"--")+"</td>";
+    tr+='<td class="pu">'+(r.expiry||"--")+"</td>";
+    tr+='<td class="pu">'+(r.days||"--")+"</td>";
+    tr+='<td class="cy">'+(r.strike!=null?"$"+r.strike:"--")+"</td>";
+    tr+='<td class="cy">'+(r.be_price!=null?"$"+r.be_price:"--")+"</td>";
+    var beCls=r.be_pct==null?"dim":r.be_pct<10?"be-good":r.be_pct<20?"be-warn":"be-danger";
+    tr+='<td class="'+beCls+'">'+(r.be_pct!=null?"+"+r.be_pct+"%":"--")+"</td>";
+    var ivv=(r.iv&&r.iv>0)?r.iv:"";
+    tr+='<td class="'+ivCls(ivv)+'">'+(ivv?ivv+"%":"--")+"</td>";
+    var dcl=r.delta>=0.75?"gn":r.delta>=0.70?"am":"rd";
+    tr+='<td class="'+dcl+'">'+(r.delta!=null?r.delta:"--")+"</td>";
+    tr+='<td class="gamma-cell">'+(r.gamma&&r.gamma!==0?r.gamma:"--")+"</td>";
+    tr+='<td class="theta-cell">'+(r.theta&&r.theta!==0?r.theta:"--")+"</td>";
+    tr+='<td class="vega-cell">'+(r.vega&&r.vega!==0?r.vega:"--")+"</td>";
+    tr+='<td class="am">'+(r.premium!=null?"$"+r.premium:"--")+"</td>";
+    tr+='<td class="am">'+(r.cost!=null?"$"+r.cost.toLocaleString():"--")+"</td>";
+    var lrcl=r.leaps_return==null?"dim":r.leaps_return>=0?"gn":"rd";
+    tr+='<td class="'+lrcl+'">'+(r.leaps_return!=null?r.leaps_return+"%":"--")+"</td>";
+    tr+='<td>'+(r.leverage_mult!=null?'<span class="lev">'+r.leverage_mult+"x</span>":"--")+"</td>";
+    tr+="</tr>";
+    if(!isExp) return tr;
+    var det='<tr class="drow"><td colspan="'+HDRS.length+'"><div><div class="dgrid">';
+    // Card 1: Option Setup
+    det+='<div class="dcard"><h4>Option Setup</h4>';
+    [["Expiry",r.expiry||"--"],["Days Left",(r.days||"--")+"d"],
+     ["Stock Price",r.price!=null?"$"+r.price:"--"],["Strike","$"+(r.strike||"--")],
+     ["% ITM",(r.pct_itm||"--")+"%"],
+     ["Break-even Price",r.be_price!=null?"$"+r.be_price:"--"],
+     ["Break-even Move",r.be_pct!=null?"+"+r.be_pct+"%":"--"],
+     ["Bid/Ask","$"+(r.bid||"--")+" / $"+(r.ask||"--")],
+     ["Premium",r.premium!=null?"$"+r.premium:"--"],
+     ["Cost/Contract",r.cost!=null?"$"+r.cost.toLocaleString():"--"],
+    ].forEach(function(kv){det+=drow(kv[0],kv[1]);});
+    det+="</div>";
+    // Card 2: Company
+    det+='<div class="dcard"><h4>Company</h4>';
+    [["Market Cap",r.mktcap!=null?"$"+r.mktcap+"B":"--"],["Beta",r.beta||"--"],["P/E",r.pe||"--"],
+     ["Net Margin",r.margin!=null?r.margin+"%":"--"],["52W High",r.hi52!=null?"$"+r.hi52:"--"],
+     ["52W Low",r.lo52!=null?"$"+r.lo52:"--"],["Analyst Tgt",r.analyst_tgt!=null?"$"+r.analyst_tgt:"--"],
+     ["Upside",r.upside!=null?r.upside+"%":"--"],["Rec",r.rec||"--"]
+    ].forEach(function(kv){det+=drow(kv[0],kv[1]);});
+    det+="</div>";
+    // Card 3: Greeks
+    det+='<div class="dcard"><h4>All 5 Greeks</h4>';
+    var dBar=r.delta!=null?Math.round(r.delta*100):0;
+    det+='<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="dk">Delta</span><span class="dv">'+(r.delta||"--")+'</span></div><div style="background:var(--bg);border-radius:4px;height:7px;overflow:hidden"><div style="width:'+dBar+'%;background:linear-gradient(90deg,var(--amber),var(--green));height:100%;border-radius:4px"></div></div><div style="font-size:9px;color:var(--tx3);margin-top:2px">'+dBar+"% directional exposure</div></div>";
+    det+=drow("Gamma","<span class=\"gamma-cell\">"+(r.gamma||"--")+"</span>");
+    det+='<div style="font-size:9px;color:var(--tx3);margin-bottom:7px;text-align:right">Delta change per $1 stock move</div>';
+    det+=drow("Theta/day","<span class=\"theta-cell\">"+(r.theta!=null?"$"+(Math.abs(r.theta)*100).toFixed(2)+"/ctr":"--")+"</span>");
+    det+='<div style="font-size:9px;color:var(--tx3);margin-bottom:7px;text-align:right">Daily holding cost (time decay)</div>';
+    det+=drow("Vega/1% IV","<span class=\"vega-cell\">"+(r.vega!=null?"$"+(r.vega*100).toFixed(2)+"/ctr":"--")+"</span>");
+    det+='<div style="font-size:9px;color:var(--tx3);margin-bottom:7px;text-align:right">Gain/loss per 1% IV change</div>';
+    det+=drow("IVR (IV Rank)","<span class=\""+ivrCls(r.ivr)+"\">"+( r.ivr!=null?r.ivr+"%":"--")+"</span>");
+    det+='<div style="font-size:9px;color:var(--tx3);margin-bottom:7px;text-align:right">0=cheapest, 100=most expensive IV historically</div>';
+    det+='<div class="tip"><b>IVR &lt; 30:</b> IV is historically cheap - ideal LEAPS entry point.</div>';
+    det+="</div>";
+    // Card 4: Scores
+    det+='<div class="dcard"><h4>Scores</h4><div class="sbars">';
+    [["IV Env",r.iv_score,"#38bdf8"],["Liquidity",r.liq_score,"#34d399"],
+     ["Trend",r.trend_score,"#fbbf24"],["Conviction",r.conv_score,"#c084fc"],["Overall",r.score,"#fff"]
+    ].forEach(function(sv){
+      det+='<div class="sbrow"><span class="sbl">'+sv[0]+'</span><div class="sbbg"><div class="sbfill" style="width:'+sv[1]*10+'%;background:'+sv[2]+'"></div></div><span class="sbval">'+sv[1]+"</span></div>";
+    });
+    det+='</div><div class="tip" style="margin-top:10px"><b>Exit:</b> Roll or close <b>60-90 days</b> before expiry.</div>';
+    // Add to watchlist / simulate buttons
+    det+='<div style="display:flex;gap:6px;margin-top:10px">';
+    det+='<button class="btn-sim" onclick="addToWatchlistFromResult(\''+r.ticker+'\')">+ Watchlist</button>';
+    det+='<button class="btn-sim" onclick="loadSimFromResult('+JSON.stringify(r)+')">Simulate P&L</button>';
+    det+="</div></div>";
+    // Card 5: LEAPS Return
+    det+='<div class="dcard"><h4>LEAPS Return</h4>'+leapsCard(r)+"</div>";
+    det+="</div></div></td></tr>";
+    return tr+det;
+  }).join("");
+
+  document.getElementById("results").innerHTML=
+    '<div class="tw"><table><thead><tr>'+thead+"</tr></thead><tbody>"+tbody+"</tbody></table></div>";
+}
+
+document.getElementById("results").addEventListener("click",function(e){
+  var tr=e.target.closest("tr[data-ticker]"); if(!tr) return;
+  var t=tr.getAttribute("data-ticker");
+  expanded=expanded===t?null:t; render();
+});
+document.addEventListener("click",function(e){
+  var th=e.target.closest("thead th[data-sort]"); if(!th) return;
+  var k=th.getAttribute("data-sort");
+  if(sortKey===k) sortAsc=!sortAsc; else{sortKey=k;sortAsc=false;}
+  document.getElementById("ssort").value=k; render();
+});
+
+// ── Wire scanner buttons ───────────────────────────────────────
+document.getElementById("bscan").addEventListener("click",startScan);
+document.getElementById("btest").addEventListener("click",testConn);
+document.getElementById("bcsv").addEventListener("click",function(){window.location="/api/export/csv";});
+document.getElementById("bxls").addEventListener("click",function(){window.location="/api/export/excel";});
+
+// ═══════════════════════════════════════════════════════════════
+// WATCHLIST
+// ═══════════════════════════════════════════════════════════════
+async function loadWatchlist(){
+  try{
+    var r=await fetch("/api/watchlist"); var wl=await r.json();
+    renderWatchlist(wl);
+  }catch(e){showErr("Could not load watchlist: "+e.message);}
+}
+
+function renderWatchlist(wl){
+  document.getElementById("wl-count").textContent=wl.length+" stock"+(wl.length!==1?"s":"");
+  var el=document.getElementById("wl-list");
+  if(!wl.length){el.innerHTML='<div class="wl-empty">Your watchlist is empty. Add tickers to track LEAPS opportunities.</div>';return;}
+  el.innerHTML=wl.map(function(w){
+    return '<div class="wl-item">'
+      +'<div><div class="wl-ticker">'+w.ticker+'</div></div>'
+      +'<div style="flex:1"><div class="wl-name">'+w.name+'</div>'
+      +'<div class="wl-sector">'+w.sector+'</div>'
+      +(w.note?'<div class="wl-note">'+w.note+'</div>':"")
+      +'</div>'
+      +'<div class="wl-added">'+w.added+'</div>'
+      +'<button class="btn-sim" onclick="simFromWatchlist(\''+w.ticker+'\')">Simulate</button>'
+      +'<button class="btn-rm" onclick="removeFromWatchlist(\''+w.ticker+'\')">Remove</button>'
+      +'</div>';
+  }).join("");
+}
+
+async function addToWatchlist(){
+  var ticker=document.getElementById("wl-ticker").value.trim().toUpperCase();
+  var note  =document.getElementById("wl-note").value.trim();
+  if(!ticker){showErr("Enter a ticker symbol.");return;}
+  var btn=document.getElementById("wl-add-btn"); btn.textContent="Adding..."; btn.disabled=true;
+  try{
+    var r=await fetch("/api/watchlist/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticker,note})});
+    var d=await r.json();
+    if(!r.ok){showErr(d.error||"Could not add ticker.");return;}
+    document.getElementById("wl-ticker").value="";
+    document.getElementById("wl-note").value="";
+    loadWatchlist();
+  }catch(e){showErr("Error: "+e.message);}
+  btn.textContent="+ Add to Watchlist"; btn.disabled=false;
+}
+
+async function removeFromWatchlist(ticker){
+  await fetch("/api/watchlist/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticker})});
+  loadWatchlist();
+}
+
+function addToWatchlistFromResult(ticker){
+  fetch("/api/watchlist/add",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticker,note:"Added from scanner"})})
+    .then(function(r){return r.json();})
+    .then(function(d){if(d.error){showErr(d.error);}else{showErr(ticker+" added to watchlist!");}});
+}
+
+function runWatchlistScan(){
+  // Switch to scanner tab and trigger scan in watchlist mode
+  document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active");});
+  document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+  document.querySelector('[data-tab="scanner"]').classList.add("active");
+  document.getElementById("tab-scanner").classList.add("active");
+  // Set mode to watchlist
+  document.querySelectorAll(".mode-pill").forEach(function(p){p.classList.remove("on");});
+  document.querySelector('[data-mode="watchlist"]').classList.add("on");
+  scanMode="watchlist";
+  document.getElementById("custom-ticker-box").style.display="none";
+  document.getElementById("watchlist-scan-info").style.display="block";
+  setTimeout(startScan,300);
+}
+
+document.getElementById("wl-add-btn").addEventListener("click",addToWatchlist);
+document.getElementById("wl-scan-btn").addEventListener("click",runWatchlistScan);
+document.getElementById("wl-ticker").addEventListener("keydown",function(e){if(e.key==="Enter")addToWatchlist();});
+
+// ═══════════════════════════════════════════════════════════════
+// PORTFOLIO
+// ═══════════════════════════════════════════════════════════════
+async function loadPortfolio(){
+  showLoad(document.getElementById("port-list"),"Loading positions...");
+  try{
+    var r=await fetch("/api/portfolio"); var positions=await r.json();
+    renderPortfolio(positions);
+  }catch(e){showErr("Could not load portfolio: "+e.message);}
+}
+
+function renderPortfolio(positions){
+  // Summary stats
+  var totalCost=positions.reduce(function(s,p){return s+(p.total_cost||0);},0);
+  var totalPnl =positions.reduce(function(s,p){return s+(p.pnl||0);},0);
+  var pnlPct   =totalCost>0?round1(totalPnl/totalCost*100):0;
+  document.getElementById("ps-positions").textContent=positions.length;
+  document.getElementById("ps-cost").textContent=fmtMoney(totalCost);
+  var pnlEl=document.getElementById("ps-pnl");
+  pnlEl.textContent=(totalPnl>=0?"+":"")+fmtMoney(totalPnl);
+  pnlEl.style.color=totalPnl>=0?"var(--green)":"var(--red)";
+  var pctEl=document.getElementById("ps-pct");
+  pctEl.textContent=(pnlPct>=0?"+":"")+pnlPct+"%";
+  pctEl.style.color=pnlPct>=0?"var(--green)":"var(--red)";
+
+  var el=document.getElementById("port-list");
+  if(!positions.length){el.innerHTML='<div class="port-empty">No positions yet. Add your first LEAPS position using the form.</div>';return;}
+  el.innerHTML=positions.map(function(p){
+    var pnl=p.pnl||0,pnlPct=p.pnl_pct||0;
+    var pnlBadgeCls=pnl>=0?"pnl-pos":"pnl-neg";
+    var pnlStr=(pnl>=0?"+$":"-$")+Math.abs(pnl).toLocaleString();
+    var pnlPctStr=(pnlPct>=0?"+":"")+pnlPct+"%";
+    return '<div class="port-item">'
+      +'<div class="port-top"><div class="port-ticker">'+p.ticker+'</div><div class="port-name">'+p.name+'</div>'
+      +'<div class="port-pnl-badge '+pnlBadgeCls+'">'+pnlStr+' ('+pnlPctStr+')</div>'
+      +'<button class="btn-rm" onclick="removePosition(\''+p.id+'\')">Remove</button></div>'
+      +'<div class="port-details">'
+      +'<div class="pd-item"><div class="pd-lbl">Strike</div><div class="pd-val">$'+p.strike+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Expiry</div><div class="pd-val">'+p.expiry+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Contracts</div><div class="pd-val">'+p.contracts+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Premium Paid</div><div class="pd-val">$'+p.premium_paid+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Total Cost</div><div class="pd-val">$'+p.total_cost.toLocaleString()+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Days Left</div><div class="pd-val">'+(p.days_left||"--")+'d</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Curr Option Val</div><div class="pd-val">'+(p.current_option_val!=null?"$"+p.current_option_val:"--")+'</div></div>'
+      +'<div class="pd-item"><div class="pd-lbl">Entry Price</div><div class="pd-val">'+(p.price_at_entry!=null?"$"+p.price_at_entry:"--")+'</div></div>'
+      +'</div>'
+      +(p.notes?'<div style="font-size:11px;color:var(--tx3);margin-top:8px;font-style:italic">'+p.notes+'</div>':"")
+      +'</div>';
+  }).join("");
+}
+
+function round1(v){return Math.round(v*10)/10;}
+
+async function addPosition(){
+  var ticker =document.getElementById("pt-ticker").value.trim().toUpperCase();
+  var strike =document.getElementById("pt-strike").value;
+  var expiry =document.getElementById("pt-expiry").value;
+  var contracts=document.getElementById("pt-contracts").value;
+  var premium=document.getElementById("pt-premium").value;
+  var iv     =document.getElementById("pt-iv").value;
+  var entryDate=document.getElementById("pt-entry-date").value;
+  var notes  =document.getElementById("pt-notes").value;
+  if(!ticker||!strike||!expiry||!premium){showErr("Ticker, Strike, Expiry and Premium are required.");return;}
+  var btn=document.getElementById("pt-add-btn"); btn.textContent="Adding..."; btn.disabled=true;
+  try{
+    var r=await fetch("/api/portfolio/add",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ticker,strike,expiry,contracts,premium_paid:premium,
+        iv_at_entry:iv?(parseFloat(iv)/100):0.25,entry_date:entryDate,notes})});
+    var d=await r.json();
+    if(!r.ok){showErr(d.error||"Could not add position.");return;}
+    ["pt-ticker","pt-strike","pt-expiry","pt-premium","pt-notes","pt-iv"].forEach(function(id){document.getElementById(id).value="";});
+    document.getElementById("pt-contracts").value="1";
+    loadPortfolio();
+  }catch(e){showErr("Error: "+e.message);}
+  btn.textContent="+ Add Position"; btn.disabled=false;
+}
+
+async function removePosition(id){
+  if(!confirm("Remove this position?")) return;
+  await fetch("/api/portfolio/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  loadPortfolio();
+}
+
+document.getElementById("pt-add-btn").addEventListener("click",addPosition);
+document.getElementById("pt-refresh-btn").addEventListener("click",loadPortfolio);
+// Set today as default entry date
+(function(){
+  var today=new Date().toISOString().split("T")[0];
+  document.getElementById("pt-entry-date").value=today;
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// P&L SIMULATOR
+// ═══════════════════════════════════════════════════════════════
+async function lookupForSim(){
+  var ticker=document.getElementById("sim-lookup").value.trim().toUpperCase();
+  if(!ticker){showErr("Enter a ticker symbol.");return;}
+  var btn=document.getElementById("sim-lookup-btn"); btn.textContent="..."; btn.disabled=true;
+  try{
+    var r=await fetch("/api/ticker_info/"+ticker); var d=await r.json();
+    if(!d.ok){showErr(d.error||"Could not fetch ticker info.");return;}
+    if(d.price)    document.getElementById("sim-price").value=d.price;
+    if(d.strike)   document.getElementById("sim-strike").value=d.strike;
+    if(d.expiry){
+      var daysLeft=Math.round((new Date(d.expiry)-new Date())/86400000);
+      document.getElementById("sim-days").value=daysLeft;
+    }
+    if(d.iv)       document.getElementById("sim-iv").value=d.iv;
+  }catch(e){showErr("Error: "+e.message);}
+  btn.textContent="Fill"; btn.disabled=false;
+}
+
+function loadSimFromResult(r){
+  // Navigate to simulator tab and pre-fill
+  document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active");});
+  document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+  document.querySelector('[data-tab="simulator"]').classList.add("active");
+  document.getElementById("tab-simulator").classList.add("active");
+  if(r.price)   document.getElementById("sim-price").value=r.price;
+  if(r.strike)  document.getElementById("sim-strike").value=r.strike;
+  if(r.premium) document.getElementById("sim-premium").value=r.premium;
+  if(r.iv)      document.getElementById("sim-iv").value=r.iv;
+  if(r.days)    document.getElementById("sim-days").value=r.days;
+  document.getElementById("sim-lookup").value=r.ticker||"";
+  runSimulator();
+}
+
+function simFromWatchlist(ticker){
+  document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active");});
+  document.querySelectorAll(".tab-panel").forEach(function(p){p.classList.remove("active");});
+  document.querySelector('[data-tab="simulator"]').classList.add("active");
+  document.getElementById("tab-simulator").classList.add("active");
+  document.getElementById("sim-lookup").value=ticker;
+  lookupForSim();
+}
+
+async function runSimulator(){
+  var price  =parseFloat(document.getElementById("sim-price").value);
+  var strike =parseFloat(document.getElementById("sim-strike").value);
+  var premium=parseFloat(document.getElementById("sim-premium").value);
+  var iv     =parseFloat(document.getElementById("sim-iv").value)||25;
+  var days   =parseInt(document.getElementById("sim-days").value)||500;
+  if(!price||!strike||!premium){showErr("Stock Price, Strike, and Premium are required.");return;}
+  var btn=document.getElementById("sim-run-btn"); btn.textContent="Running..."; btn.disabled=true;
+  var outEl=document.getElementById("sim-result");
+  showLoad(outEl,"Running simulation...");
+  try{
+    var r=await fetch("/api/simulator",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({price,strike,premium,iv:iv/100,days})});
+    var d=await r.json();
+    if(!d.ok){showErr(d.error||"Simulation failed.");outEl.innerHTML="";return;}
+    renderSimulator(d,price,strike,premium);
+  }catch(e){showErr("Simulation error: "+e.message);outEl.innerHTML="";}
+  btn.textContent="&#9654; Run Simulation"; btn.disabled=false;
+}
+
+function renderSimulator(d,price,strike,premium){
+  var outEl=document.getElementById("sim-result");
+
+  // Summary stats
+  var bePrice=d.break_even, bePct=d.be_pct, currVal=d.current_val, currPnl=d.current_pnl;
+  var summaryHtml='<div class="sim-summary">'
+    +'<div class="sim-stat"><div class="sim-stat-val">$'+bePrice+'</div><div class="sim-stat-lbl">Break-even Price</div></div>'
+    +'<div class="sim-stat"><div class="sim-stat-val">'+(bePct>=0?"+":"")+bePct+'%</div><div class="sim-stat-lbl">Break-even Move</div></div>'
+    +'<div class="sim-stat"><div class="sim-stat-val" style="color:'+(currPnl>=0?"var(--green)":"var(--red)")+'">$'+currVal+'</div><div class="sim-stat-lbl">Current Option Value</div></div>'
+    +'<div class="sim-stat"><div class="sim-stat-val" style="color:'+(currPnl>=0?"var(--green)":"var(--red)")+'">'+(currPnl>=0?"+ $":"- $")+Math.abs(currPnl).toLocaleString()+'</div><div class="sim-stat-lbl">Current P&L/Contract</div></div>'
+    +'</div>';
+
+  // Table
+  var prices=d.prices;
+  var priceHeaders=prices.map(function(p){
+    var pct=Math.round((p-price)/price*100);
+    var isNear=Math.abs(p-price)/price<0.03;
+    var isBE  =Math.abs(p-bePrice)/bePrice<0.05;
+    var cls=isBE?" sim-be-line":"";
+    return '<th class="'+cls.trim()+'"'+(isNear?' style="color:#fff;font-weight:800"':"")+'>$'+p+'<br><span style="font-size:9px;color:var(--tx3)">'+(pct>=0?"+":"")+pct+"%</span></th>";
+  }).join("");
+
+  var tbodyRows=d.grid.map(function(row){
+    var daysLeft=row.days_left;
+    var frac=row.frac;
+    var rowLabel=frac===0?"Expiry":frac===1.0?"Today":daysLeft+"d left";
+    var cells=row.cells.map(function(cell,ci){
+      var pct=cell.pct;
+      var pnl=cell.pnl;
+      var isNear=Math.abs(prices[ci]-price)/price<0.03;
+      var isBE  =Math.abs(prices[ci]-bePrice)/bePrice<0.05;
+      // Colour: green=profit, red=loss, intensity by magnitude
+      var bg,color;
+      if(cell.profit){
+        var intensity=Math.min(1,Math.abs(pct)/100);
+        bg="rgba(52,211,153,"+(0.08+intensity*0.35)+")";
+        color="var(--green)";
+      } else {
+        var intensity2=Math.min(1,Math.abs(pct)/100);
+        bg="rgba(248,113,113,"+(0.08+intensity2*0.35)+")";
+        color="var(--red)";
+      }
+      var borderLeft=isBE?"border-left:2px solid var(--cyan);":"";
+      var fw=isNear?"font-weight:700;":"";
+      return '<td style="background:'+bg+';color:'+color+';'+borderLeft+fw+'">'
+        +(pnl>=0?"+$":"-$")+Math.abs(pnl).toLocaleString()
+        +'<br><span style="font-size:9px;opacity:.75">'+(pct>=0?"+":"")+pct+"%</span></td>";
+    }).join("");
+    var isToday=frac===1.0;
+    return '<tr><td class="sim-table row-lbl"'+(isToday?' style="color:var(--cyan);font-weight:700"':'')+'>'
+      +rowLabel+'</td>'+cells+'</tr>';
+  }).join("");
+
+  var html=summaryHtml
+    +'<div class="sim-title">P&amp;L Grid — All Scenarios</div>'
+    +'<div class="sim-sub">Rows = time remaining | Columns = stock price | Each cell = P&amp;L per contract<br>'
+    +'Break-even column highlighted in cyan. Prices within 3% of current shown in bold.</div>'
+    +'<div class="sim-table-wrap">'
+    +'<table class="sim-table"><thead><tr><th class="row-lbl">Time \\ Price</th>'+priceHeaders+'</tr></thead>'
+    +'<tbody>'+tbodyRows+'</tbody></table></div>'
+    +'<div class="sim-legend">'
+    +'<div class="sim-leg-item"><div class="sim-leg-box" style="background:rgba(52,211,153,.4)"></div>Profit zone</div>'
+    +'<div class="sim-leg-item"><div class="sim-leg-box" style="background:rgba(248,113,113,.4)"></div>Loss zone</div>'
+    +'<div class="sim-leg-item"><div class="sim-leg-box" style="background:transparent;border:2px solid var(--cyan)"></div>Break-even column ($'+bePrice+')</div>'
+    +'</div>';
+
+  outEl.innerHTML=html;
+}
+
+// ── Wire simulator buttons ─────────────────────────────────────
+document.getElementById("sim-run-btn").addEventListener("click",runSimulator);
+document.getElementById("sim-lookup-btn").addEventListener("click",lookupForSim);
+document.getElementById("sim-lookup").addEventListener("keydown",function(e){if(e.key==="Enter")lookupForSim();});
+
+
+// ════════════════════════════════════════════════════════════════
+// EARNINGS BADGE helper
+// ════════════════════════════════════════════════════════════════
+function earnBadge(r) {
+  if (!r.earn_date) return "";
+  var daysTo = Math.round((new Date(r.earn_date) - new Date()) / 86400000);
+  if (r.earn_near) {
+    return '<span style="font-size:9px;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.35);padding:2px 7px;border-radius:10px;font-family:var(--mono);font-weight:700;margin-left:5px" title="Earnings in '+daysTo+' days — IV may spike or crush">&#9888; EARN '+(daysTo>=0?daysTo+"d":"past")+'</span>';
+  }
+  return '<span style="font-size:9px;color:var(--tx3);font-family:var(--mono);margin-left:5px">earn:'+r.earn_date+'</span>';
+}
+
+// ════════════════════════════════════════════════════════════════
+// SCANNER — add earnings badge to row (patch render)
+// ════════════════════════════════════════════════════════════════
+// Patch c-nm cell to include earnings badge
+var _origRender = render;
+render = function() {
+  _origRender();
+  // earnings badges are already in the data — inject via DOM after render
+  document.querySelectorAll("tr[data-ticker]").forEach(function(tr) {
+    var t = tr.getAttribute("data-ticker");
+    var r = allResults.find(function(x){return x.ticker===t;});
+    if (!r || !r.earn_near) return;
+    var nmCell = tr.querySelector(".c-nm");
+    if (nmCell && !nmCell.querySelector(".earn-badge")) {
+      var badge = document.createElement("span");
+      badge.className = "earn-badge";
+      badge.innerHTML = ' <span style="font-size:9px;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.35);padding:1px 6px;border-radius:10px;font-family:var(--mono);font-weight:700" title="Earnings soon — check before entering">&#9888; EARN</span>';
+      nmCell.appendChild(badge);
+    }
+  });
+};
+
+// ════════════════════════════════════════════════════════════════
+// SCANNER — Save as Alert button
+// ════════════════════════════════════════════════════════════════
+async function saveCurrentScanAsAlert() {
+  var name = document.getElementById("alert-name").value.trim();
+  if (!name) { showErr("Enter an alert name."); return; }
+  var schedule = document.getElementById("alert-schedule").value;
+  var filters = {
+    max_iv:    parseFloat(document.getElementById("f-iv").value)||30,
+    min_delta: parseFloat(document.getElementById("f-delta").value)||0.70,
+    min_days:  parseInt(document.getElementById("f-min-days").value)||365,
+    max_days:  parseInt(document.getElementById("f-max-days").value)||730,
+    min_oi:    parseInt(document.getElementById("f-oi").value)||100,
+  };
+  var custom = scanMode==="custom" ? document.getElementById("custom-tickers").value : "";
+  var btn = document.getElementById("alert-save-btn");
+  btn.textContent = "Saving..."; btn.disabled = true;
+  try {
+    var r = await fetch("/api/saved_scans/save", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({name, schedule, mode:scanMode, custom_tickers:custom, filters})
+    });
+    var d = await r.json();
+    if (!r.ok) { showErr(d.error||"Save failed."); return; }
+    document.getElementById("alert-name").value = "";
+    loadAlerts();
+    showErr(name + " saved! Schedule: " + schedule);
+  } catch(e) { showErr("Error: "+e.message); }
+  btn.textContent = "&#9997; Save Current Scan as Alert"; btn.disabled = false;
+}
+
+async function loadAlerts() {
+  try {
+    var r = await fetch("/api/saved_scans"); var alerts = await r.json();
+    renderAlerts(alerts);
+  } catch(e) { showErr("Could not load alerts."); }
+}
+
+function renderAlerts(alerts) {
+  document.getElementById("alerts-count").textContent = alerts.length + " alert" + (alerts.length!==1?"s":"");
+  var el = document.getElementById("alerts-list");
+  if (!alerts.length) {
+    el.innerHTML = '<div class="wl-empty">No alerts yet. Save a scan to create your first alert.</div>';
+    return;
+  }
+  var schedLabels = {none:"Manual",daily:"Daily 7am",weekly:"Monday 7am"};
+  el.innerHTML = alerts.map(function(a) {
+    var schedCls = "sched-" + (a.schedule||"none");
+    return '<div class="alert-item">'
+      + '<span class="alert-icon">&#9993;</span>'
+      + '<div class="alert-info">'
+      + '<div class="alert-name">'+a.name+'</div>'
+      + '<div class="alert-meta">Mode: '+a.mode+' | Filters: IV&lt;'+( a.filters&&a.filters.max_iv||30)+'% | Created: '+a.created+'</div>'
+      + '<div class="alert-meta" style="margin-top:3px">'
+      + 'Last run: '+(a.last_run||"Never")+' | Results: '+(a.last_count!=null?a.last_count:"--")
+      + ' &nbsp;<span class="alert-sched '+schedCls+'">'+( schedLabels[a.schedule]||"Manual")+'</span></div>'
+      + '</div>'
+      + '<button class="btn-sim" onclick="runAlertNow(\''+a.id+'\')">&#9654; Run Now</button>'
+      + '<button class="btn-rm" onclick="removeAlert(\''+a.id+'\')">Remove</button>'
+      + '</div>';
+  }).join("");
+}
+
+async function runAlertNow(id) {
+  var r = await fetch("/api/saved_scans/run_now", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  showErr("Scan started — results will be emailed when complete.");
+}
+
+async function removeAlert(id) {
+  if (!confirm("Remove this alert?")) return;
+  await fetch("/api/saved_scans/remove", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  loadAlerts();
+}
+
+// Quick email save in Alerts tab
+async function quickSaveEmail() {
+  var email = document.getElementById("q-email-to").value.trim();
+  if (!email) { showErr("Enter an email address."); return; }
+  var r = await fetch("/api/settings", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email_to:email})});
+  showErr("Email address saved! Configure full SMTP in Settings tab for scheduled alerts.");
+}
+
+// ════════════════════════════════════════════════════════════════
+// SETTINGS
+// ════════════════════════════════════════════════════════════════
+async function loadSettings() {
+  try {
+    var r = await fetch("/api/settings"); var d = await r.json();
+    if (d.email_to)   document.getElementById("s-email-to").value   = d.email_to;
+    if (d.smtp_host)  document.getElementById("s-smtp-host").value  = d.smtp_host;
+    if (d.smtp_port)  document.getElementById("s-smtp-port").value  = d.smtp_port;
+    if (d.smtp_user)  document.getElementById("s-smtp-user").value  = d.smtp_user;
+    if (d.email_to)   document.getElementById("q-email-to").value   = d.email_to;
+  } catch(e) {}
+}
+
+async function saveSettings() {
+  var payload = {
+    email_to:  document.getElementById("s-email-to").value.trim(),
+    smtp_host: document.getElementById("s-smtp-host").value.trim(),
+    smtp_port: parseInt(document.getElementById("s-smtp-port").value)||587,
+    smtp_user: document.getElementById("s-smtp-user").value.trim(),
+    smtp_pass: document.getElementById("s-smtp-pass").value,
+  };
+  var btn = document.getElementById("s-save-btn"); btn.textContent = "Saving..."; btn.disabled = true;
+  await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  showStatus("s-status","Settings saved!","var(--green)");
+  btn.textContent = "&#10003; Save Settings"; btn.disabled = false;
+}
+
+async function testEmailSettings() {
+  var btn = document.getElementById("s-test-btn"); btn.textContent = "Sending..."; btn.disabled = true;
+  try {
+    var r = await fetch("/api/settings/test_email",{method:"POST"});
+    var d = await r.json();
+    showStatus("s-status", d.ok ? "Test email sent! Check your inbox." : "Error: " + d.error, d.ok?"var(--green)":"var(--red)");
+  } catch(e) { showStatus("s-status","Error: "+e.message,"var(--red)"); }
+  btn.textContent = "&#9993; Send Test Email"; btn.disabled = false;
+}
+
+function showStatus(elId, msg, color) {
+  var el = document.getElementById(elId);
+  el.style.display = "block"; el.style.color = color; el.textContent = msg;
+  setTimeout(function(){el.style.display="none";}, 5000);
+}
+
+// ════════════════════════════════════════════════════════════════
+// SECTOR HEATMAP
+// ════════════════════════════════════════════════════════════════
+async function loadHeatmap() {
+  var container = document.getElementById("hmap-container");
+  container.innerHTML = '<div style="padding:40px;text-align:center;color:var(--tx3);font-family:var(--mono)">Loading heatmap...</div>';
+  try {
+    var r = await fetch("/api/heatmap");
+    if (!r.ok) {
+      container.innerHTML = '<div class="empty"><div class="empty-icon">&#9732;</div><div class="empty-title">No scan data</div><div class="empty-sub">Run a scan in the Scanner tab first, then come back here.</div></div>';
+      return;
+    }
+    var data = await r.json();
+    renderHeatmap(data);
+  } catch(e) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">&#9888;</div><div class="empty-title">Error loading heatmap</div><div class="empty-sub">'+e.message+'</div></div>';
+  }
+}
+
+function hmapColor(score) {
+  if (score >= 8) return "#34d399";
+  if (score >= 7) return "#86efac";
+  if (score >= 6) return "#fbbf24";
+  if (score >= 5) return "#fb923c";
+  return "#f87171";
+}
+
+var SECTOR_COLORS_MAP = {
+  Technology:"#38bdf8",Financials:"#34d399",Healthcare:"#f472b6",
+  "Consumer Disc.":"#fbbf24",Industrials:"#67e8f9","Consumer Staples":"#a78bfa",
+  Energy:"#fb923c",Materials:"#facc15","Real Estate":"#f472b6","Comm. Services":"#4ade80"
+};
+
+function renderHeatmap(data) {
+  var container = document.getElementById("hmap-container");
+  var html = '<div class="hmap-grid">';
+  data.forEach(function(sec) {
+    var sc = sec.avg_score;
+    var col = hmapColor(sc);
+    var secCol = SECTOR_COLORS_MAP[sec.sector] || "#94a3b8";
+    var ivrCol = sec.avg_ivr==null ? "var(--tx3)" : sec.avg_ivr<30?"var(--green)":sec.avg_ivr<60?"var(--amber)":"var(--red)";
+    html += '<div class="hmap-card" style="border-color:'+secCol+'33">';
+    html += '<div style="position:absolute;top:0;left:0;right:0;height:4px;background:'+col+';border-radius:12px 12px 0 0"></div>';
+    html += '<div class="hmap-sector">'+sec.sector+'</div>';
+    html += '<div class="hmap-avg" style="color:'+col+'">'+sc+'<span style="font-size:14px;color:var(--tx3)">/10</span></div>';
+    html += '<div class="hmap-sub">';
+    html += '<span style="color:var(--green)">'+sec.strong_buys+' STRONG BUY</span>';
+    html += '<span style="color:var(--amber)">'+sec.buys+' BUY</span>';
+    html += '<span>'+sec.count+' stocks</span>';
+    if (sec.avg_ivr!=null) html += '<span style="color:'+ivrCol+'">IVR '+sec.avg_ivr+'%</span>';
+    html += '</div>';
+    // IVR bar
+    if (sec.avg_ivr != null) {
+      html += '<div class="hmap-ivr-bar"><span style="font-size:9px;color:var(--tx3);width:40px">IVR</span>';
+      html += '<div class="hmap-ivr-bg"><div class="hmap-ivr-fill" style="width:'+Math.min(100,sec.avg_ivr)+'%;background:'+ivrCol+'"></div></div>';
+      html += '<span style="font-size:9px;color:'+ivrCol+'">'+sec.avg_ivr+'%</span></div>';
+    }
+    // Top stocks
+    html += '<div class="hmap-top-stocks">';
+    sec.stocks.slice(0,4).forEach(function(st) {
+      html += '<div class="hmap-stock-row">';
+      html += '<span class="hmap-stk">'+st.ticker+'</span>';
+      html += '<span style="color:var(--tx2);font-size:10px">'+st.name.substring(0,18)+'</span>';
+      html += '<span style="font-family:var(--mono);font-size:10px;color:'+hmapColor(st.score)+'">'+st.score+'</span>';
+      html += '<span style="font-size:9px;color:var(--tx3)">IVR '+(st.ivr!=null?st.ivr+'%':"--")+'</span>';
+      html += '</div>';
+    });
+    html += '</div></div>';
+  });
+  html += '</div>';
+  html += '<div style="margin-top:16px;padding:12px 16px;border:1px solid var(--bdr);border-radius:8px;font-size:11px;color:var(--tx3);line-height:1.8">';
+  html += '<b style="color:var(--cyan)">How to read:</b> Cards ranked by average LEAPS score. ';
+  html += 'Green score = strong opportunity. IVR bar shows if sector options are cheap (green &lt;30%) or expensive (red &gt;60%). ';
+  html += 'Rotate into sectors with high scores AND low IVR for best LEAPS entry timing.</div>';
+  container.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════════
+// COMPARISON TOOL
+// ════════════════════════════════════════════════════════════════
+async function runComparison() {
+  var tickers = ["cmp-t1","cmp-t2","cmp-t3","cmp-t4"]
+    .map(function(id){return document.getElementById(id).value.trim().toUpperCase();})
+    .filter(function(t){return t.length>0;});
+  if (tickers.length < 2) { showErr("Enter at least 2 tickers to compare."); return; }
+  var btn = document.getElementById("cmp-run-btn");
+  btn.textContent = "Fetching..."; btn.disabled = true;
+  var outEl = document.getElementById("cmp-result");
+  outEl.innerHTML = '<div style="padding:40px;text-align:center;color:var(--tx3);font-family:var(--mono)">Comparing '+tickers.join(", ")+"...</div>";
+  try {
+    var r = await fetch("/api/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tickers})});
+    var results = await r.json();
+    if (!results.length) { showErr("No data found for those tickers."); outEl.innerHTML=""; return; }
+    renderComparison(results);
+  } catch(e) { showErr("Comparison error: "+e.message); outEl.innerHTML=""; }
+  btn.textContent = "Compare"; btn.disabled = false;
+}
+
+function renderComparison(results) {
+  var outEl = document.getElementById("cmp-result");
+  // Define rows to compare
+  var rows = [
+    {label:"Rating",         key:"rating",       fmt:function(v){return badge(v);}},
+    {label:"Score",          key:"score",         fmt:function(v,r){return '<span class="sc '+scCls(r.score)+'">'+v+'</span>';}},
+    {label:"IVR %",          key:"ivr",           fmt:function(v){return v!=null?v+'%':"--";}},
+    {label:"IV %",           key:"iv",            fmt:function(v){return v&&v>0?'<span class="'+ivCls(v)+'">'+v+'%</span>':"--";}},
+    {label:"Stock Price",    key:"price",         fmt:function(v){return v!=null?'<span class="cy">$'+v+'</span>':"--";}},
+    {label:"Strike (20% ITM)",key:"strike",       fmt:function(v){return v!=null?'$'+v:"--";}},
+    {label:"Expiry",         key:"expiry",        fmt:function(v){return v||"--";}},
+    {label:"Days to Expiry", key:"days",          fmt:function(v){return v?v+"d":"--";}},
+    {label:"Premium",        key:"premium",       fmt:function(v){return v!=null?'<span class="am">$'+v+'</span>':"--";}},
+    {label:"Cost/Contract",  key:"cost",          fmt:function(v){return v!=null?'<span class="am">$'+v.toLocaleString()+'</span>':"--";}},
+    {label:"Delta",          key:"delta",         fmt:function(v){return v!=null?v:"--";}},
+    {label:"Theta/day",      key:"theta",         fmt:function(v){return v?'<span class="theta-cell">'+v+'</span>':"--";}},
+    {label:"Vega/1% IV",     key:"vega",          fmt:function(v){return v?'<span class="vega-cell">'+v+'</span>':"--";}},
+    {label:"Break-even",     key:"be_price",      fmt:function(v){return v!=null?'$'+v:"--";}},
+    {label:"Break-even Move",key:"be_pct",        fmt:function(v){return v!=null?'+'+v+'%':"--";}},
+    {label:"LEAPS Return %", key:"leaps_return",  fmt:function(v){if(v==null)return "--";return '<span style="color:'+(v>=0?"var(--green)":"var(--red)")+'">'+v+'%</span>';}},
+    {label:"Leverage",       key:"leverage_mult", fmt:function(v){return v!=null?'<span class="lev">'+v+'x</span>':"--";}},
+    {label:"IV Score",       key:"iv_score",      fmt:function(v){return v!=null?v:"--";}},
+    {label:"Liquidity Score",key:"liq_score",     fmt:function(v){return v!=null?v:"--";}},
+    {label:"Trend Score",    key:"trend_score",   fmt:function(v){return v!=null?v:"--";}},
+    {label:"Conviction",     key:"conv_score",    fmt:function(v){return v!=null?v:"--";}},
+    {label:"Earnings Date",  key:"earn_date",     fmt:function(v,r){return r.earn_near?'<span style="color:var(--red)">'+(v||"--")+" &#9888;</span>":(v||"--");}},
+    {label:"Analyst Target", key:"analyst_tgt",   fmt:function(v){return v!=null?'$'+v:"--";}},
+    {label:"Analyst Upside", key:"upside",        fmt:function(v){return v!=null?v+'%':"--";}},
+    {label:"Market Cap",     key:"mktcap",        fmt:function(v){return v!=null?'$'+v+'B':"--";}},
+    {label:"Beta",           key:"beta",          fmt:function(v){return v!=null?v:"--";}},
+  ];
+
+  // Find best value for numeric rows (for highlighting)
+  function bestIdx(key, higher_better) {
+    var vals = results.map(function(r){return parseFloat(r[key]);});
+    var valid = vals.filter(function(v){return !isNaN(v);});
+    if (!valid.length) return -1;
+    var best = higher_better ? Math.max.apply(null,valid) : Math.min.apply(null,valid);
+    return vals.indexOf(best);
+  }
+  var higherBetter = ["score","delta","iv_score","liq_score","trend_score","conv_score","leverage_mult","leaps_return","upside"];
+  var lowerBetter  = ["iv","ivr","be_pct","theta","cost","premium"];
+
+  // Header
+  var thead = '<tr><th class="row-label">Metric</th>';
+  results.forEach(function(r){
+    thead += '<th><div class="cmp-header-cell"><span style="font-size:15px;font-weight:800;color:#fff">'+r.ticker+'</span><span style="font-size:10px;color:var(--tx3)">'+( r.name||"").substring(0,16)+'</span>'+badge(r.rating)+'</div></th>';
+  });
+  thead += '</tr>';
+
+  // Body
+  var tbody = rows.map(function(row) {
+    var hb = higherBetter.indexOf(row.key)>=0;
+    var lb = lowerBetter.indexOf(row.key)>=0;
+    var bestI = hb ? bestIdx(row.key,true) : lb ? bestIdx(row.key,false) : -1;
+    var cells = results.map(function(r,i){
+      var val = r[row.key];
+      var formatted = row.fmt(val, r);
+      var isBest = (bestI===i);
+      return '<td'+(isBest?' class="best-val"':'')+'>'+formatted+'</td>';
+    }).join("");
+    return '<tr><td class="row-label cmp-table">'+row.label+'</td>'+cells+'</tr>';
+  }).join("");
+
+  outEl.innerHTML = '<div style="overflow-x:auto"><table class="cmp-table"><thead>'+thead+'</thead><tbody>'+tbody+'</tbody></table></div>'
+    +'<div style="margin-top:12px;font-size:11px;color:var(--tx3)">&#9650; Green cells = best value for that metric across your selected stocks.</div>';
+}
+
+// ════════════════════════════════════════════════════════════════
+// POSITION SIZER — KELLY CRITERION
+// ════════════════════════════════════════════════════════════════
+async function runPositionSizer() {
+  var payload = {
+    account_size: parseFloat(document.getElementById("sz-account").value)||25000,
+    premium:      parseFloat(document.getElementById("sz-premium").value)||35,
+    win_prob:     parseFloat(document.getElementById("sz-winprob").value)/100||0.55,
+    avg_win:      parseFloat(document.getElementById("sz-avgwin").value)||0.80,
+    avg_loss:     parseFloat(document.getElementById("sz-avgloss").value)||1.0,
+    max_risk_pct: parseFloat(document.getElementById("sz-maxrisk").value)||5,
+  };
+  var btn = document.getElementById("sz-run-btn");
+  btn.textContent = "Calculating..."; btn.disabled = true;
+  try {
+    var r = await fetch("/api/position_size",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    var d = await r.json();
+    if (!r.ok) { showErr(d.error||"Calculation failed."); return; }
+    renderPositionSizer(d, payload);
+  } catch(e) { showErr("Error: "+e.message); }
+  btn.textContent = "&#9654; Calculate Position Size"; btn.disabled = false;
+}
+
+function renderPositionSizer(d, p) {
+  var outEl = document.getElementById("sizer-output");
+  var ev = d.expected_value;
+  var evCol = ev >= 0 ? "var(--green)" : "var(--red)";
+  var edgeCol = d.edge >= 0 ? "var(--green)" : "var(--red)";
+
+  // Warning if no edge
+  var noEdge = d.kelly_pct <= 0;
+
+  html = '';
+
+  // Summary cards
+  html += '<div class="sizer-results" style="margin-bottom:20px">';
+  // Kelly %
+  html += '<div class="sizer-card">';
+  html += '<div class="sizer-card-title">Full Kelly</div>';
+  html += '<div class="sizer-num" style="color:var(--cyan)">'+d.kelly_pct+'%</div>';
+  html += '<div class="sizer-lbl">of account = $'+d.kelly_dollars.toLocaleString()+'</div>';
+  html += '<div style="font-size:11px;color:var(--tx3);margin-top:8px">'+d.contracts_full_kelly+' contracts at $'+d.cost_per_contract+'/each</div>';
+  html += '<div style="font-size:10px;color:var(--amber);margin-top:4px">Aggressive — max theoretical growth</div>';
+  html += '</div>';
+  // Half Kelly
+  html += '<div class="sizer-card">';
+  html += '<div class="sizer-card-title">Half Kelly (Recommended)</div>';
+  html += '<div class="sizer-num" style="color:var(--green)">'+d.half_kelly_pct+'%</div>';
+  html += '<div class="sizer-lbl">of account = $'+d.half_kelly_dollars.toLocaleString()+'</div>';
+  html += '<div style="font-size:11px;color:var(--tx3);margin-top:8px">'+d.contracts_half_kelly+' contracts</div>';
+  html += '<div style="font-size:10px;color:var(--green);margin-top:4px">Conservative — reduces variance significantly</div>';
+  html += '</div>';
+  // Safe (capped)
+  html += '<div class="sizer-card">';
+  html += '<div class="sizer-card-title">Safe (Max Risk Capped)</div>';
+  html += '<div class="sizer-num" style="color:var(--amber)">'+d.safe_pct+'%</div>';
+  html += '<div class="sizer-lbl">of account = $'+d.safe_dollars.toLocaleString()+'</div>';
+  html += '<div style="font-size:11px;color:var(--tx3);margin-top:8px">'+d.contracts_safe+' contracts</div>';
+  html += '<div style="font-size:10px;color:var(--amber);margin-top:4px">Capped at your '+p.max_risk_pct+'% max risk setting</div>';
+  html += '</div>';
+  // Expected Value
+  html += '<div class="sizer-card">';
+  html += '<div class="sizer-card-title">Trade Statistics</div>';
+  html += '<div class="kelly-row"><span class="kr-name">Expected Value/contract</span><span class="kr-val" style="color:'+evCol+'">'+(ev>=0?"+$":"−$")+Math.abs(ev).toFixed(0)+'</span></div>';
+  html += '<div class="kelly-row"><span class="kr-name">Edge per $100 risked</span><span class="kr-val" style="color:'+edgeCol+'">'+(d.edge>=0?"+":"")+d.edge+'%</span></div>';
+  html += '<div class="kelly-row"><span class="kr-name">Payoff ratio (b)</span><span class="kr-val">'+d.b_ratio+'x</span></div>';
+  if (d.risk_of_ruin!=null) html += '<div class="kelly-row"><span class="kr-name">Approx. risk of ruin</span><span class="kr-val" style="color:var(--red)">'+d.risk_of_ruin+'%</span></div>';
+  html += '</div>';
+  html += '</div>';
+
+  // Kelly bar visualisation
+  html += '<div class="sizer-card" style="margin-bottom:16px">';
+  html += '<div class="sizer-card-title">Position Size Visualisation (% of $'+p.account_size.toLocaleString()+')</div>';
+  var maxPct = Math.max(d.kelly_pct, d.safe_pct, p.max_risk_pct, 10);
+  [{label:"Full Kelly", pct:d.kelly_pct, col:"var(--cyan)"},{label:"Half Kelly (rec.)", pct:d.half_kelly_pct, col:"var(--green)"},{label:"Safe (capped)", pct:d.safe_pct, col:"var(--amber)"},{label:"Max Risk Limit", pct:p.max_risk_pct, col:"var(--red)"}]
+  .forEach(function(bar){
+    html += '<div class="kelly-bar-wrap">';
+    html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:11px;color:var(--tx2)">'+bar.label+'</span><span style="font-family:var(--mono);font-size:12px;font-weight:700;color:'+bar.col+'">'+bar.pct+'%</span></div>';
+    html += '<div class="kelly-bar-bg"><div class="kelly-bar-fill" style="width:'+Math.min(100,bar.pct/maxPct*100)+'%;background:'+bar.col+'"></div></div>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Kelly formula explanation
+  html += '<div class="sizer-card">';
+  html += '<div class="sizer-card-title">How Kelly Criterion Works</div>';
+  html += '<div style="background:rgba(0,0,0,.25);border-radius:6px;padding:12px;margin-bottom:12px;font-family:var(--mono);font-size:12px;color:var(--tx2);line-height:2">';
+  html += 'Kelly % = (b &times; p - q) / b<br>';
+  html += 'b = '+d.b_ratio+' (payoff ratio: avg win / avg loss)<br>';
+  html += 'p = '+( p.win_prob*100)+'% (your estimated win probability)<br>';
+  html += 'q = '+(100-p.win_prob*100)+'% (loss probability)<br>';
+  html += '<b style="color:var(--cyan)">Kelly = ('+d.b_ratio+' &times; '+( p.win_prob)+' - '+(1-p.win_prob)+') / '+d.b_ratio+' = '+d.kelly_pct+'%</b>';
+  html += '</div>';
+  html += '<div style="font-size:11px;color:var(--tx2);line-height:1.8">';
+  if (noEdge) {
+    html += '<b style="color:var(--red)">&#9888; Kelly = 0%: No mathematical edge detected.</b> With these parameters, the expected value is negative. Kelly recommends not trading this setup until your win rate or payoff ratio improves.';
+  } else {
+    html += '<b style="color:var(--green)">Positive edge detected.</b> Kelly recommends '+d.kelly_pct+'% of your account. Most professionals use <b>Half-Kelly ('+d.half_kelly_pct+'%)</b> to reduce volatility while maintaining strong growth. ';
+    html += 'Your cap of '+p.max_risk_pct+'% per trade gives you <b>'+d.contracts_safe+' contract'+(d.contracts_safe!==1?"s":"")+'</b> at $'+d.cost_per_contract+'/each.';
+  }
+  html += '</div></div>';
+
+  outEl.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════════
+// WIRE UP NEW TAB ACTIONS
+// ════════════════════════════════════════════════════════════════
+// Extend tab click handler to load data for new tabs
+var _origTabClicks = document.querySelectorAll(".tab-btn");
+_origTabClicks.forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var tab = btn.getAttribute("data-tab");
+    if (tab==="heatmap") setTimeout(loadHeatmap, 50);
+    if (tab==="alerts")  { loadAlerts(); loadSettings(); }
+    if (tab==="settings") loadSettings();
+  });
+});
+
+// Alerts tab buttons
+document.getElementById("alert-save-btn").addEventListener("click", saveCurrentScanAsAlert);
+document.getElementById("q-email-save-btn").addEventListener("click", quickSaveEmail);
+
+// Settings tab buttons
+document.getElementById("s-save-btn").addEventListener("click", saveSettings);
+document.getElementById("s-test-btn").addEventListener("click", testEmailSettings);
+
+// Heatmap refresh
+document.getElementById("hmap-refresh-btn").addEventListener("click", loadHeatmap);
+
+// Comparison
+document.getElementById("cmp-run-btn").addEventListener("click", runComparison);
+["cmp-t1","cmp-t2","cmp-t3","cmp-t4"].forEach(function(id){
+  document.getElementById(id).addEventListener("keydown", function(e){if(e.key==="Enter")runComparison();});
+});
+
+// Position sizer
+document.getElementById("sz-run-btn").addEventListener("click", runPositionSizer);
+
+// Load settings on startup
+loadSettings();
+
+})();
+</script>
+</body>
+</html>

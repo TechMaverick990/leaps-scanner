@@ -10,31 +10,36 @@ Open: http://localhost:5000
 # SSL — MUST be before any network import
 # ═══════════════════════════════════════════════════════════════════
 import os, sys, subprocess, ssl, json, uuid
-os.environ["CURL_CA_BUNDLE"] = ""
-os.environ["REQUESTS_CA_BUNDLE"] = ""
-os.environ["PYTHONHTTPSVERIFY"] = "0"
-ssl._create_default_https_context = ssl._create_unverified_context
+# SSL: On Mac set CURL_CA_BUNDLE="" to bypass cert issues.
+# On Railway/Linux, certs work fine so we only set if explicitly requested.
+if os.environ.get("DISABLE_SSL_VERIFY", "0") == "1":
+    os.environ["CURL_CA_BUNDLE"] = ""
+    os.environ["REQUESTS_CA_BUNDLE"] = ""
+    os.environ["PYTHONHTTPSVERIFY"] = "0"
+    ssl._create_default_https_context = ssl._create_unverified_context
 
-for _p in ["flask","yfinance","pandas","openpyxl","curl_cffi"]:
-    try: __import__(_p.replace("-","_"))
-    except ImportError:
-        subprocess.check_call([sys.executable,"-m","pip","install",_p,"-q",
-            "--disable-pip-version-check"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+# Dependencies installed via requirements.txt on Railway/cloud deployments
+# For local use: pip install flask yfinance pandas openpyxl curl_cffi certifi gunicorn apscheduler
 
 try:
     import curl_cffi.requests as _cffi
     _orig = _cffi.Session.request
-    def _patched(self,method,url,**kw): kw["verify"]=False; return _orig(self,method,url,**kw)
-    _cffi.Session.request = _patched
-    print("✓  curl_cffi SSL patch OK")
+    if os.environ.get("DISABLE_SSL_VERIFY", "0") == "1":
+        def _patched(self,method,url,**kw): kw["verify"]=False; return _orig(self,method,url,**kw)
+        _cffi.Session.request = _patched
+        print("✓  curl_cffi SSL patch applied (Mac mode)")
+    else:
+        print("✓  curl_cffi loaded (Railway mode, SSL verification enabled)")
 except Exception as _e:
     print(f"⚠  curl_cffi: {_e}")
 
-import time, math, threading, warnings
+import time, math, threading, warnings, smtplib, hashlib
 from datetime import datetime, timedelta
 from statistics import NormalDist
 from io import BytesIO, StringIO
 from pathlib import Path
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 import csv
 
 warnings.filterwarnings("ignore")
@@ -48,14 +53,16 @@ from openpyxl.utils import get_column_letter
 app = Flask(__name__)
 
 # ─── Data persistence ─────────────────────────────────────────────
-DATA_FILE = Path("leaps_data.json")
+# On Railway, only /tmp is writable. Locally uses current directory.
+_DATA_DIR = Path(os.environ.get("DATA_DIR", "/tmp" if os.environ.get("RAILWAY_ENVIRONMENT") else "."))
+DATA_FILE = _DATA_DIR / "leaps_data.json"
 
 def _load():
     if DATA_FILE.exists():
         try:
             with open(DATA_FILE) as f: return json.load(f)
         except Exception: pass
-    return {"watchlist": [], "portfolio": []}
+    return {"watchlist":[],"portfolio":[],"saved_scans":[],"alerts":[],"settings":{"email_to":"","smtp_host":"smtp.gmail.com","smtp_port":587,"smtp_user":"","smtp_pass":"","schedule":"none"}}
 
 def _save(data):
     with open(DATA_FILE,"w") as f: json.dump(data,f,indent=2,default=str)
@@ -208,6 +215,32 @@ def _calc_ivr(ticker, current_iv):
 # ═══════════════════════════════════════════════════════════════════
 # SCORING
 # ═══════════════════════════════════════════════════════════════════
+# ─── Earnings awareness ──────────────────────────────────────────
+def _get_earnings(ticker):
+    """Return next earnings date as string or None. Flags if within 60 days."""
+    try:
+        tk = yf.Ticker(ticker)
+        cal = tk.calendar
+        if cal is None: return None, False
+        # yfinance returns calendar as dict or DataFrame
+        if hasattr(cal, 'columns'):  # DataFrame
+            dates = [str(cal.iloc[0, c]) for c in range(cal.shape[1]) if 'Earnings Date' in str(cal.index)]
+            if not dates: return None, False
+            earn_str = dates[0]
+        elif isinstance(cal, dict):
+            earn = cal.get('Earnings Date', cal.get('earningsDate', []))
+            if not earn: return None, False
+            earn_str = str(earn[0] if isinstance(earn, list) else earn)
+        else:
+            return None, False
+        earn_str = earn_str[:10]  # keep YYYY-MM-DD
+        earn_dt  = datetime.strptime(earn_str, '%Y-%m-%d')
+        days_to  = (earn_dt - datetime.today()).days
+        near     = 0 <= days_to <= 60
+        return earn_str, near
+    except Exception:
+        return None, False
+
 def _expiry_window(min_days=365, max_days=730):
     today=datetime.today()
     return today+timedelta(days=min_days), today+timedelta(days=max_days)
@@ -370,6 +403,8 @@ def fetch_leaps(ticker, filt, retries=2):
                 lr=round((intr-prem)/prem*100,1)
                 sr=round((tgt-price)/price*100,1) if price>0 else None
                 lm=round(lr/sr,1) if sr and sr!=0 else None
+            # Earnings
+            earn_date,earn_near=_get_earnings(ticker)
 
             return {
                 "ticker":ticker,"name":info.get("shortName",ticker),
@@ -398,7 +433,7 @@ def fetch_leaps(ticker, filt, retries=2):
                 "score":ov,"rating":rt,
                 "be_price":be_price,"be_pct":be_pct,
                 "intrinsic_at_tgt":round(intr,2) if intr is not None else None,
-                "leaps_return":lr,"stock_return":sr,"leverage_mult":lm,
+                "earn_date":earn_date,"earn_near":earn_near,"leaps_return":lr,"stock_return":sr,"leverage_mult":lm,
             }, None
 
         except Exception as exc:
@@ -433,6 +468,113 @@ def _run_scan(tickers, filt):
 # ═══════════════════════════════════════════════════════════════════
 # ROUTES — PAGES
 # ═══════════════════════════════════════════════════════════════════
+# ─── Scheduler ───────────────────────────────────────────────────
+try:
+    from apscheduler.schedulers.background import BackgroundScheduler
+    from apscheduler.triggers.cron import CronTrigger
+    _scheduler = BackgroundScheduler(daemon=True)
+    _scheduler.start()
+    print('✓ Scheduler started')
+except Exception as _se:
+    _scheduler = None
+    print(f'⚠ Scheduler unavailable: {_se}')
+
+def _send_email(to_addr, subject, html_body, settings):
+    """Send HTML email via SMTP."""
+    try:
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = subject
+        msg['From']    = settings.get('smtp_user','LEAPS Scanner')
+        msg['To']      = to_addr
+        msg.attach(MIMEText(html_body,'html'))
+        smtp_host = settings.get('smtp_host','smtp.gmail.com')
+        smtp_port = int(settings.get('smtp_port',587))
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as srv:
+            srv.ehlo(); srv.starttls(); srv.ehlo()
+            srv.login(settings.get('smtp_user',''), settings.get('smtp_pass',''))
+            srv.sendmail(settings.get('smtp_user',''), to_addr, msg.as_string())
+        return True, None
+    except Exception as e:
+        return False, str(e)
+
+def _build_scan_email(results, scan_name='LEAPS Scan'):
+    """Build HTML email body from scan results."""
+    rows=''.join([
+        f'<tr><td style="padding:8px;border:1px solid #1e2d45;font-family:monospace;color:#38bdf8">'
+        f'{r["ticker"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">{r["name"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">{r["rating"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">{r["score"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">{r.get("ivr","--")}%</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">${r["strike"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45">{r["expiry"]}</td>'
+        f'<td style="padding:8px;border:1px solid #1e2d45;color:#fbbf24">${r.get("premium","--")}</td>'
+        f'</tr>'
+        for r in results[:30]
+    ])
+    return f'''<html><body style="background:#080c14;color:#e2e8f0;font-family:sans-serif;padding:24px">
+    <h2 style="color:#38bdf8;font-family:monospace">LEAPS Scanner — {scan_name}</h2>
+    <p style="color:#94a3b8">Scan completed: {datetime.today().strftime("%B %d, %Y %H:%M")}</p>
+    <p style="color:#94a3b8">Qualifying stocks found: <strong style="color:#34d399">{len(results)}</strong></p>
+    <table style="border-collapse:collapse;width:100%;margin-top:16px">
+    <thead><tr style="background:#161f30">
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Ticker</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Name</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Rating</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Score</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">IVR</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Strike</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Expiry</th>
+    <th style="padding:10px;border:1px solid #1e2d45;color:#38bdf8">Premium</th>
+    </tr></thead><tbody>{rows}</tbody></table>
+    <p style="color:#475569;margin-top:24px;font-size:11px">Educational purposes only. Not financial advice.</p>
+    </body></html>'''
+
+def _scheduled_scan(scan_id):
+    """Run a saved scan and send email alert."""
+    data = _load()
+    scan = next((s for s in data.get('saved_scans',[]) if s['id']==scan_id), None)
+    if not scan: return
+    settings = data.get('settings',{})
+    to_addr  = settings.get('email_to','')
+    filt = scan.get('filters', {})
+    mode = scan.get('mode','sp500')
+    if mode == 'watchlist': tickers=[w['ticker'] for w in data.get('watchlist',[])]
+    elif mode == 'custom':  tickers=[t.strip().upper() for t in scan.get('custom_tickers','').replace(',',' ').split() if t.strip()]
+    else:                   tickers = UNIVERSE
+    results=[]; filtered=0
+    for ticker in tickers:
+        r,_ = fetch_leaps(ticker, filt)
+        if r: results.append(r)
+        time.sleep(0.3)
+    results = sorted(results, key=lambda x: x['score'], reverse=True)
+    # Update last_run
+    for s in data.get('saved_scans',[]):
+        if s['id']==scan_id:
+            s['last_run'] = datetime.today().strftime('%Y-%m-%d %H:%M')
+            s['last_count'] = len(results)
+    _save(data)
+    # Send email
+    if to_addr and settings.get('smtp_user'):
+        html = _build_scan_email(results, scan.get('name','Scheduled Scan'))
+        _send_email(to_addr, f"LEAPS Alert: {scan.get('name','Scan')} — {len(results)} results", html, settings)
+
+def _register_scan_schedule(scan):
+    """Register or update APScheduler job for a saved scan."""
+    if not _scheduler: return
+    job_id = 'scan_' + scan['id']
+    try: _scheduler.remove_job(job_id)
+    except Exception: pass
+    sched = scan.get('schedule','none')
+    if sched == 'daily':
+        _scheduler.add_job(_scheduled_scan, 'cron', hour=7, minute=0, args=[scan['id']], id=job_id)
+    elif sched == 'weekly':
+        _scheduler.add_job(_scheduled_scan, 'cron', day_of_week='mon', hour=7, minute=0, args=[scan['id']], id=job_id)
+
+# Re-register all scheduled scans on startup
+for _s in _load().get('saved_scans',[]):
+    _register_scan_schedule(_s)
+
 @app.route("/")
 def index(): return render_template("index.html")
 
@@ -766,7 +908,219 @@ def export_excel():
     return send_file(buf,mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                      as_attachment=True,download_name=f"leaps_{datetime.today().strftime('%Y%m%d')}.xlsx")
 
+# ═══════════════════════════════════════════════════════════════════
+# EARNINGS
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/earnings/<ticker>')
+def api_earnings(ticker):
+    earn_date, earn_near = _get_earnings(ticker.upper())
+    if earn_date:
+        days_to = (datetime.strptime(earn_date,'%Y-%m-%d')-datetime.today()).days
+        return jsonify({'ok':True,'ticker':ticker.upper(),'earn_date':earn_date,'days_to':days_to,'near':earn_near})
+    return jsonify({'ok':False,'ticker':ticker.upper()})
+
+# ═══════════════════════════════════════════════════════════════════
+# SETTINGS
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/settings', methods=['GET'])
+def settings_get():
+    d = _load(); s = d.get('settings',{})
+    safe = {k:v for k,v in s.items() if k!='smtp_pass'}
+    safe['smtp_pass_set'] = bool(s.get('smtp_pass',''))
+    return jsonify(safe)
+
+@app.route('/api/settings', methods=['POST'])
+def settings_save():
+    b = request.get_json(silent=True) or {}
+    d = _load()
+    s = d.setdefault('settings',{})
+    for k in ['email_to','smtp_host','smtp_port','smtp_user']:
+        if k in b: s[k] = b[k]
+    if b.get('smtp_pass'): s['smtp_pass'] = b['smtp_pass']
+    _save(d)
+    return jsonify({'status':'saved'})
+
+@app.route('/api/settings/test_email', methods=['POST'])
+def test_email():
+    d = _load(); s = d.get('settings',{})
+    to = s.get('email_to','')
+    if not to: return jsonify({'ok':False,'error':'No email address saved'}), 400
+    html = '<html><body style="background:#080c14;color:#e2e8f0;padding:24px;font-family:sans-serif"><h2 style="color:#38bdf8">LEAPS Scanner Test Email</h2><p>Your email alerts are working correctly!</p></body></html>'
+    ok, err = _send_email(to, 'LEAPS Scanner — Test Email', html, s)
+    return jsonify({'ok':ok,'error':err})
+
+# ═══════════════════════════════════════════════════════════════════
+# SAVED SCANS + ALERTS
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/saved_scans', methods=['GET'])
+def saved_scans_get():
+    return jsonify(_load().get('saved_scans',[]))
+
+@app.route('/api/saved_scans/save', methods=['POST'])
+def saved_scans_save():
+    b = request.get_json(silent=True) or {}
+    if not b.get('name'): return jsonify({'error':'Name required'}), 400
+    d = _load()
+    entry = {
+        'id':       str(uuid.uuid4())[:8],
+        'name':     b.get('name',''),
+        'mode':     b.get('mode','sp500'),
+        'custom_tickers': b.get('custom_tickers',''),
+        'filters':  b.get('filters',{}),
+        'schedule': b.get('schedule','none'),
+        'created':  datetime.today().strftime('%Y-%m-%d'),
+        'last_run': None,
+        'last_count': None,
+    }
+    d.setdefault('saved_scans',[]).append(entry)
+    _save(d)
+    _register_scan_schedule(entry)
+    return jsonify({'status':'saved','entry':entry})
+
+@app.route('/api/saved_scans/remove', methods=['POST'])
+def saved_scans_remove():
+    b = request.get_json(silent=True) or {}
+    sid = b.get('id','')
+    if _scheduler:
+        try: _scheduler.remove_job('scan_'+sid)
+        except Exception: pass
+    d = _load()
+    d['saved_scans'] = [s for s in d.get('saved_scans',[]) if s.get('id')!=sid]
+    _save(d)
+    return jsonify({'status':'removed'})
+
+@app.route('/api/saved_scans/run_now', methods=['POST'])
+def saved_scans_run_now():
+    b = request.get_json(silent=True) or {}
+    sid = b.get('id','')
+    threading.Thread(target=_scheduled_scan, args=(sid,), daemon=True).start()
+    return jsonify({'status':'started'})
+
+# ═══════════════════════════════════════════════════════════════════
+# SECTOR HEATMAP
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/heatmap')
+def api_heatmap():
+    with _lock: results = list(_state.get('results',[]))
+    if not results: return jsonify({'error':'Run a scan first'}), 400
+    sectors = {}
+    for r in results:
+        sec = r.get('sector','Unknown')
+        if sec not in sectors: sectors[sec] = []
+        sectors[sec].append(r)
+    hmap = []
+    for sec, stocks in sorted(sectors.items()):
+        scores  = [s['score'] for s in stocks]
+        ivrs    = [s['ivr'] for s in stocks if s.get('ivr') is not None]
+        best    = max(stocks, key=lambda x: x['score'])
+        sb_cnt  = sum(1 for s in stocks if s['rating']=='STRONG BUY')
+        buy_cnt = sum(1 for s in stocks if s['rating']=='BUY')
+        hmap.append({
+            'sector':    sec,
+            'count':     len(stocks),
+            'avg_score': round(sum(scores)/len(scores),1),
+            'best_score':max(scores),
+            'avg_ivr':   round(sum(ivrs)/len(ivrs),1) if ivrs else None,
+            'strong_buys': sb_cnt,
+            'buys':      buy_cnt,
+            'best_ticker':best['ticker'],
+            'best_name': best['name'],
+            'best_rating':best['rating'],
+            'stocks':    sorted(stocks, key=lambda x: x['score'], reverse=True)[:5],
+        })
+    hmap.sort(key=lambda x: x['avg_score'], reverse=True)
+    return jsonify(hmap)
+
+# ═══════════════════════════════════════════════════════════════════
+# COMPARISON TOOL
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/compare', methods=['POST'])
+def api_compare():
+    b = request.get_json(silent=True) or {}
+    tickers = [t.strip().upper() for t in b.get('tickers',[])]
+    if not tickers: return jsonify({'error':'No tickers provided'}), 400
+    tickers = tickers[:4]  # max 4
+    # First check scan cache
+    with _lock: cached = {r['ticker']:r for r in _state.get('results',[])}
+    filt = {'max_iv':50,'min_delta':0.5,'min_days':180,'max_days':900,'min_oi':0}
+    results = []
+    for t in tickers:
+        if t in cached:
+            results.append(cached[t])
+        else:
+            r,_ = fetch_leaps(t, filt)
+            if r: results.append(r)
+    return jsonify(results)
+
+# ═══════════════════════════════════════════════════════════════════
+# POSITION SIZING — KELLY CRITERION
+# ═══════════════════════════════════════════════════════════════════
+@app.route('/api/position_size', methods=['POST'])
+def position_size():
+    b = request.get_json(silent=True) or {}
+    try:
+        account  = float(b.get('account_size', 10000))
+        premium  = float(b.get('premium', 20))       # per share
+        win_prob = float(b.get('win_prob', 0.55))    # estimated % chance of profit
+        avg_win  = float(b.get('avg_win', 0.80))     # avg win as multiple of premium
+        avg_loss = float(b.get('avg_loss', 1.0))     # avg loss as multiple of premium (usually 1.0 = total loss)
+        max_risk_pct = float(b.get('max_risk_pct', 5.0)) / 100  # max % of account to risk
+
+        # Kelly Criterion: f = (bp - q) / b
+        # where b = avg_win/avg_loss (payoff ratio), p = win_prob, q = 1-p
+        p = win_prob
+        q = 1 - p
+        b_ratio = avg_win / avg_loss if avg_loss > 0 else avg_win
+        kelly_pct = (b_ratio * p - q) / b_ratio if b_ratio > 0 else 0
+        kelly_pct = max(0, kelly_pct)  # floor at 0
+
+        # Half-Kelly (more conservative, recommended)
+        half_kelly = kelly_pct / 2
+
+        # Cap at max_risk_pct
+        safe_pct = min(half_kelly, max_risk_pct)
+
+        # Dollar amounts
+        kelly_dollars    = round(account * kelly_pct, 2)
+        half_kelly_dollars = round(account * half_kelly, 2)
+        safe_dollars     = round(account * safe_pct, 2)
+
+        # Contract count (each contract = 100 shares)
+        cost_per_contract = premium * 100
+        contracts_kelly     = max(0, int(kelly_dollars / cost_per_contract)) if cost_per_contract>0 else 0
+        contracts_half      = max(0, int(half_kelly_dollars / cost_per_contract)) if cost_per_contract>0 else 0
+        contracts_safe      = max(0, int(safe_dollars / cost_per_contract)) if cost_per_contract>0 else 0
+
+        # Expected value per contract
+        ev = (p * avg_win * premium * 100) - (q * avg_loss * premium * 100)
+
+        # Risk of ruin (simplified: chance of losing max_risk_pct or more)
+        # R = (q/p)^(account*max_risk_pct/cost_per_contract) approximation
+        try:
+            ror = (q/p) ** contracts_safe if p > q and contracts_safe > 0 else (0 if p > q else 1)
+        except Exception:
+            ror = None
+
+        return jsonify({
+            'kelly_pct':     round(kelly_pct*100, 2),
+            'half_kelly_pct': round(half_kelly*100, 2),
+            'safe_pct':      round(safe_pct*100, 2),
+            'kelly_dollars':    kelly_dollars,
+            'half_kelly_dollars': half_kelly_dollars,
+            'safe_dollars':     safe_dollars,
+            'cost_per_contract': round(cost_per_contract, 2),
+            'contracts_full_kelly': contracts_kelly,
+            'contracts_half_kelly': contracts_half,
+            'contracts_safe':       contracts_safe,
+            'expected_value':       round(ev, 2),
+            'risk_of_ruin':         round(ror*100,2) if ror is not None else None,
+            'b_ratio':   round(b_ratio, 2),
+            'edge':      round((p*avg_win - q*avg_loss)*100, 2),
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
 if __name__=="__main__":
-    print("\n  LEAPS Scanner Pro  -  http://localhost:5000\n")
     port = int(os.environ.get("PORT", 5000))
+    print(f"\n  LEAPS Scanner Pro  -  http://0.0.0.0:{port}\n")
     app.run(host="0.0.0.0", port=port, debug=False, threaded=True)
